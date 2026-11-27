@@ -43,6 +43,9 @@ export interface Dosar {
   preluatLa?: string
   /** Fisierele din folderul de pe laptop mutate de mana in alta categorie: nume fisier → tipul ales. */
   categoriiFolder?: Record<string, string>
+  /** Numele fișierelor găsite pentru dosar în folderul de pe PC-ul fiecărui coleg (email → listă), ca să le vadă
+   *  și ceilalți. Doar numele — fișierele rămân pe PC-ul lui (lib/laptop-sync.ts). */
+  laptopuri?: Record<string, { la: string; fisiere: string[] }>
   /** Marcat de mana „Amintește-mi": dosarul apare in clopotel. */
   amintesteMi?: boolean
   /** Ziua din care reminderul apare în clopoțel (YYYY-MM-DD); gol = imediat. */

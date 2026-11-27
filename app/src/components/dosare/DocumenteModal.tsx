@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { AlertTriangle, ArrowLeftRight, Check, Laptop, RefreshCw, Trash2, Upload } from 'lucide-react'
-import { cheiLocale, fisiereLocale, useFolderLocal, type FisierLocal } from '@/lib/folder-local'
+import { cheiLocale, fisiereColegi, fisiereLocale, folderCitit, getEmailCurent, pePcul, useFolderLocal, type FisierLocal } from '@/lib/folder-local'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import {
@@ -117,6 +117,9 @@ export function DocumenteModal({
   const documente = Array.isArray(draft.documente) ? draft.documente : []
   const optionale = Array.isArray(draft.etichetaOptionale) ? draft.etichetaOptionale : []
   const peLaptop = fisiereLocale(folder, draft)
+  const laColegi = fisiereColegi(folder, draft)
+  // „(pe PC-ul tău)” doar când și colegii au fișiere în listă — altfel e evident
+  const eticheteazaAleMele = laColegi.length > 0 && folderCitit(folder) && !!getEmailCurent()
   const docLocale = cheiLocale(folder, draft)
   const st = docStatus(draft, docLocale)
   const lipsuri = lipsuriFinalizare(draft, docLocale)
@@ -224,7 +227,9 @@ export function DocumenteModal({
     ...DOCUMENT_LABELS.filter(
       (l) =>
         (l.key === 'intrare_iesire' || l.key === 'altele') &&
-        (documente.some((d) => d.eticheta === l.key) || peLaptop.some((f) => cheiFisier(f).includes(l.key))),
+        (documente.some((d) => d.eticheta === l.key) ||
+          peLaptop.some((f) => cheiFisier(f).includes(l.key)) ||
+          laColegi.some((f) => (f.chei.length ? f.chei : ['altele']).includes(l.key))),
     ).map((l) => l.key),
   ]
   const subtitlu = [draft.nrAutoPagubit, draft.nrAutoInlocuire].filter(Boolean).join(' → ') + (draft.nrDosar ? ' · ' + draft.nrDosar : '')
@@ -311,8 +316,9 @@ export function DocumenteModal({
             {chei.map((key) => {
               const fisiere = documente.filter((d) => d.eticheta === key)
               const locale = peLaptop.filter((f) => cheiFisier(f).includes(key))
-              const doarFlag = key === 'contract' && fisiere.length === 0 && !!(draft.contractFinalIncarcat || draft.zileContractFinal)
-              const are = fisiere.length > 0 || locale.length > 0 || doarFlag
+              const colegi = laColegi.filter((f) => (f.chei.length ? f.chei : ['altele']).includes(key))
+              const doarFlag = key === 'contract' && fisiere.length === 0 && colegi.length === 0 && !!(draft.contractFinalIncarcat || draft.zileContractFinal)
+              const are = fisiere.length > 0 || locale.length > 0 || colegi.length > 0 || doarFlag
               const optional = key !== 'contract' && optionale.includes(key)
               return (
                 <div
@@ -347,7 +353,10 @@ export function DocumenteModal({
                         {locale.map((f) => (
                           <div key={'loc-' + f.nume} className="flex items-center gap-1.5 text-[11.5px] text-accent-tx" title="Găsit în folderul dosarului de pe laptop">
                             <Laptop className="size-3.5 shrink-0" aria-hidden="true" />
-                            <span className="min-w-0 flex-1 truncate">{f.nume}</span>
+                            <span className="min-w-0 flex-1 truncate">
+                              {f.nume}
+                              {eticheteazaAleMele && <span className="text-tx-3"> ({pePcul(getEmailCurent())})</span>}
+                            </span>
                             {key === 'contract' && f.deschide && (
                               <button
                                 type="button"
@@ -360,6 +369,19 @@ export function DocumenteModal({
                                 <RefreshCw className={cn('size-3.5', seIncarca && 'animate-spin')} aria-hidden="true" />
                               </button>
                             )}
+                            <MutaCategoria curent={key} nume={f.nume} onAlege={(k) => mutaLocal(f.nume, k)} />
+                          </div>
+                        ))}
+                        {colegi.map((f) => (
+                          <div
+                            key={'col-' + f.email + f.nume}
+                            className="flex items-center gap-1.5 text-[11.5px] text-accent-tx"
+                            title={'Găsit în folderul RCA ' + pePcul(f.email) + ' — fișierul e doar acolo'}
+                          >
+                            <Laptop className="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
+                            <span className="min-w-0 flex-1 truncate">
+                              {f.nume} <span className="text-tx-3">({pePcul(f.email)})</span>
+                            </span>
                             <MutaCategoria curent={key} nume={f.nume} onAlege={(k) => mutaLocal(f.nume, k)} />
                           </div>
                         ))}

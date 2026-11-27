@@ -259,6 +259,49 @@ export function fisiereLocale(s: StareFolder, d: DosarFolder): FisierLocal[] {
   )
 }
 
-export function cheiLocale(s: StareFolder, d: DosarFolder): string[] {
-  return [...new Set(fisiereLocale(s, d).flatMap((f) => f.chei))]
+// Emailul celui logat (pus de useAuth): fișierele salvate de pe PC-ul lui nu se dublează cu cele citite acum.
+let emailCurent = ''
+export function setEmailCurent(e: string | null | undefined) {
+  emailCurent = (e ?? '').trim().toLowerCase()
+}
+export const getEmailCurent = () => emailCurent
+
+/** True când folderul de pe acest PC e citit acum (altfel, pe alt dispozitiv, se folosește lista salvată). */
+export const folderCitit = (s: StareFolder) => s.permis === 'granted' && !!s.scanatLa
+
+export interface FisierColeg {
+  nume: string
+  chei: string[]
+  /** emailul celui pe al cărui PC e fișierul */
+  email: string
+}
+
+type DosarCuLaptopuri = DosarFolder & { laptopuri?: Record<string, { la: string; fisiere: string[] }> }
+
+/** Fișierele dosarului găsite pe PC-urile colegilor (și pe al tău, dacă acum nu-ți e citit folderul),
+ *  din lista salvată în dosar — doar nume, cu categoriile ca la fișierele tale. */
+export function fisiereColegi(s: StareFolder, d: DosarCuLaptopuri): FisierColeg[] {
+  const alese = d.categoriiFolder ?? {}
+  const aleMele = new Set(fisiereLocale(s, d).map((f) => f.nume))
+  const out: FisierColeg[] = []
+  for (const [email, v] of Object.entries(d.laptopuri ?? {})) {
+    if (email === emailCurent && folderCitit(s)) continue
+    for (const nume of v?.fisiere ?? []) {
+      if (aleMele.has(nume)) continue
+      const chei = alese[nume] ? (alese[nume] === 'altele' ? [] : [alese[nume]]) : detectAllDocLabels(nume).filter((k) => k !== 'altele')
+      out.push({ nume, chei, email })
+    }
+  }
+  return out
+}
+
+/** „(pe PC-ul tău)” / „(pe PC-ul lui Filip)” */
+export function pePcul(email: string): string {
+  if (email === emailCurent) return 'pe PC-ul tău'
+  const p = email.split('@')[0].split(/[._-]+/)[0] ?? ''
+  return 'pe PC-ul lui ' + (p.charAt(0).toUpperCase() + p.slice(1))
+}
+
+export function cheiLocale(s: StareFolder, d: DosarCuLaptopuri): string[] {
+  return [...new Set([...fisiereLocale(s, d), ...fisiereColegi(s, d)].flatMap((f) => f.chei))]
 }

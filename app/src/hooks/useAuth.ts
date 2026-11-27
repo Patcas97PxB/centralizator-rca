@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { CHEIE_SETEAZA_PAROLA, supabase } from '@/lib/supabase'
 import { ESTE_DEMO, deblocheazaDemo, esteDeblocat, iesiDemo } from '@/lib/demo'
 import { emailPermis } from '@/lib/autentificare'
+import { setEmailCurent } from '@/lib/folder-local'
 
 // Fiecare persoana are contul ei (email Autonom + parola), creat de administrator in Supabase.
 export function useAuth() {
@@ -48,6 +49,7 @@ function useAuthSupabase() {
         void supabase.auth.signOut()
         setSession(null)
       } else {
+        setEmailCurent(s?.user.email)
         setSession(s)
       }
     }

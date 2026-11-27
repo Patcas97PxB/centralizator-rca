@@ -7,6 +7,7 @@ import { ConflictSalvare, inlocuiesteToateDosarele } from '@/lib/dosare-storage'
 import { inlocuiesteToateServiciile } from '@/lib/servicii-storage'
 import type { BackupPayload } from '@/lib/backup'
 import { useCitireContracteLaptop } from '@/lib/contracte-laptop'
+import { useSincronizareLaptop } from '@/lib/laptop-sync'
 import type { Dosar, Serviciu } from '@/lib/types'
 import { useStareTur } from '@/lib/tur'
 import { dosareTur, serviciiTur } from '@/lib/tur-demo'
@@ -50,6 +51,7 @@ export function DosareProvider({ enabled, children }: { enabled: boolean; childr
   const [filtre, setFiltre] = useState<DosareFiltre>(filtreImplicite)
   // contractele finale din folderul de pe laptop se citesc singure (valoare, zile → Rapoarte, tarif)
   useCitireContracteLaptop(dosare, salveazaDosar)
+  useSincronizareLaptop(dosare, salveazaDosar)
 
   const depasiteCount = useMemo(
     () => dosare.filter((d) => d.status !== 'finalizat' && urgentaDosar(d).depasit).length,
