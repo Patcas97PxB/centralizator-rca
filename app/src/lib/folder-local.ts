@@ -295,11 +295,18 @@ export function fisiereColegi(s: StareFolder, d: DosarCuLaptopuri): FisierColeg[
   return out
 }
 
-/** „(pe PC-ul tău)” / „(pe PC-ul lui Filip)” */
-export function pePcul(email: string): string {
-  if (email === emailCurent) return 'pe PC-ul tău'
+/** Prenumele din email: „filip.mihali@autonom.com” → „Filip” — arată pe al cui PC e un document. */
+export function prenume(email: string): string {
   const p = email.split('@')[0].split(/[._-]+/)[0] ?? ''
-  return 'pe PC-ul lui ' + (p.charAt(0).toUpperCase() + p.slice(1))
+  return p.charAt(0).toUpperCase() + p.slice(1)
+}
+
+/** Pe ce PC-uri e documentul de tipul `cheie` (emailuri; al tău primul) → „(Filip)” lângă document. */
+export function undeEDocumentul(s: StareFolder, d: DosarCuLaptopuri, cheie: string): string[] {
+  const out = new Set<string>()
+  if (emailCurent && fisiereLocale(s, d).some((f) => f.chei.includes(cheie))) out.add(emailCurent)
+  for (const f of fisiereColegi(s, d)) if (f.chei.includes(cheie)) out.add(f.email)
+  return [...out]
 }
 
 export function cheiLocale(s: StareFolder, d: DosarCuLaptopuri): string[] {

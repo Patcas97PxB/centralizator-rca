@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { AlertTriangle, ArrowLeftRight, Check, Laptop, RefreshCw, Trash2, Upload } from 'lucide-react'
-import { cheiLocale, fisiereColegi, fisiereLocale, folderCitit, getEmailCurent, pePcul, useFolderLocal, type FisierLocal } from '@/lib/folder-local'
+import { cheiLocale, fisiereColegi, fisiereLocale, folderCitit, getEmailCurent, prenume, useFolderLocal, type FisierLocal } from '@/lib/folder-local'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import {
@@ -118,7 +118,7 @@ export function DocumenteModal({
   const optionale = Array.isArray(draft.etichetaOptionale) ? draft.etichetaOptionale : []
   const peLaptop = fisiereLocale(folder, draft)
   const laColegi = fisiereColegi(folder, draft)
-  // „(pe PC-ul tău)” doar când și colegii au fișiere în listă — altfel e evident
+  // „(Bogdan)” lângă fișierele tale doar când și colegii au fișiere în listă — altfel e evident
   const eticheteazaAleMele = laColegi.length > 0 && folderCitit(folder) && !!getEmailCurent()
   const docLocale = cheiLocale(folder, draft)
   const st = docStatus(draft, docLocale)
@@ -355,7 +355,7 @@ export function DocumenteModal({
                             <Laptop className="size-3.5 shrink-0" aria-hidden="true" />
                             <span className="min-w-0 flex-1 truncate">
                               {f.nume}
-                              {eticheteazaAleMele && <span className="text-tx-3"> ({pePcul(getEmailCurent())})</span>}
+                              {eticheteazaAleMele && <span className="text-tx-3"> ({prenume(getEmailCurent())})</span>}
                             </span>
                             {key === 'contract' && f.deschide && (
                               <button
@@ -376,11 +376,11 @@ export function DocumenteModal({
                           <div
                             key={'col-' + f.email + f.nume}
                             className="flex items-center gap-1.5 text-[11.5px] text-accent-tx"
-                            title={'Găsit în folderul RCA ' + pePcul(f.email) + ' — fișierul e doar acolo'}
+                            title={'Găsit în folderul RCA de pe PC-ul lui ' + prenume(f.email) + ' — fișierul e doar acolo'}
                           >
                             <Laptop className="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
                             <span className="min-w-0 flex-1 truncate">
-                              {f.nume} <span className="text-tx-3">({pePcul(f.email)})</span>
+                              {f.nume} <span className="text-tx-3">({prenume(f.email)})</span>
                             </span>
                             <MutaCategoria curent={key} nume={f.nume} onAlege={(k) => mutaLocal(f.nume, k)} />
                           </div>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { AlertTriangle, Bell, BellOff, Check, Coins, FileText, FolderOpen, ImageIcon, Mail, Pencil, Undo2, X } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { imagineMasina, POZA_NECUNOSCUTA } from '@/lib/cars'
-import { cheiLocale, useFolderLocal } from '@/lib/folder-local'
+import { cheiLocale, prenume, undeEDocumentul, useFolderLocal } from '@/lib/folder-local'
 import { DOCUMENT_LABELS_NUMARATE, docLabelText, docStatus } from '@/lib/documente'
 import { ConfirmaFinalizare } from './ConfirmaFinalizare'
 import { calculRCA, etapaDosar, fmtDate } from '@/lib/rca-calc'
@@ -203,6 +203,7 @@ export function DosarPanou({
             <ul className="flex flex-col">
               {docsOrdonate.map((k) => {
                 const lipseste = dst.missing.includes(k)
+                const unde = lipseste ? '' : undeEDocumentul(folder, dosar, k).map(prenume).join(', ')
                 return (
                   <li key={k} className="flex items-center gap-2.5 py-1.5 text-[13.5px]">
                     <span
@@ -213,7 +214,10 @@ export function DosarPanou({
                     >
                       {!lipseste && <Check className="size-3" strokeWidth={3} aria-hidden="true" />}
                     </span>
-                    <span className={cn('min-w-0 truncate', lipseste ? 'font-semibold text-foreground' : 'text-tx-2')}>{docLabelText(k)}</span>
+                    <span className={cn('min-w-0 truncate', lipseste ? 'font-semibold text-foreground' : 'text-tx-2')}>
+                      {docLabelText(k)}
+                      {unde && <span className="text-[12px] text-tx-3"> ({unde})</span>}
+                    </span>
                   </li>
                 )
               })}
