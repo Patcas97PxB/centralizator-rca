@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { detectAllDocLabels } from './documente'
+import { ETICHETE_VECHI, detectAllDocLabels } from './documente'
 
 // Folderul „RCA" de pe laptop (File System Access API, doar Chrome/Edge pe calculator): aplicatia
 // DOAR CITESTE numele fisierelor — nu incarca, nu modifica, nu sterge nimic. Fiecare subfolder e un
@@ -276,7 +276,10 @@ export interface FisierColeg {
   email: string
 }
 
-type DosarCuLaptopuri = DosarFolder & { laptopuri?: Record<string, { la: string; fisiere: string[] }> }
+type DosarCuLaptopuri = DosarFolder & {
+  laptopuri?: Record<string, { la: string; fisiere: string[] }>
+  documente?: { eticheta: string; adaugatDe?: string }[]
+}
 
 /** Fișierele dosarului găsite pe PC-urile colegilor (și pe al tău, dacă acum nu-ți e citit folderul),
  *  din lista salvată în dosar — doar nume, cu categoriile ca la fișierele tale. */
@@ -295,6 +298,10 @@ export function fisiereColegi(s: StareFolder, d: DosarCuLaptopuri): FisierColeg[
   return out
 }
 
+/** Până la 27.11.2026 aplicația a avut un singur utilizator, deci documentele bifate fără autor sunt ale lui. */
+export const AUTOR_VECHI = 'bogdan.patcas@autonom.com'
+export const autorDocument = (x: { adaugatDe?: string }) => x.adaugatDe || AUTOR_VECHI
+
 /** Prenumele din email: „filip.mihali@autonom.com” → „Filip” — arată pe al cui PC e un document. */
 export function prenume(email: string): string {
   const p = email.split('@')[0].split(/[._-]+/)[0] ?? ''
@@ -306,6 +313,8 @@ export function undeEDocumentul(s: StareFolder, d: DosarCuLaptopuri, cheie: stri
   const out = new Set<string>()
   if (emailCurent && fisiereLocale(s, d).some((f) => f.chei.includes(cheie))) out.add(emailCurent)
   for (const f of fisiereColegi(s, d)) if (f.chei.includes(cheie)) out.add(f.email)
+  // bifate/încărcate în aplicație (cele noi țin minte cine; cele de dinainte de 27.11.2026 sunt ale lui Bogdan)
+  for (const x of d.documente ?? []) if ((ETICHETE_VECHI[x.eticheta] ?? x.eticheta) === cheie) out.add(autorDocument(x))
   return [...out]
 }
 

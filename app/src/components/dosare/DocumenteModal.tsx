@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { AlertTriangle, ArrowLeftRight, Check, Laptop, RefreshCw, Trash2, Upload } from 'lucide-react'
-import { cheiLocale, fisiereColegi, fisiereLocale, folderCitit, getEmailCurent, prenume, useFolderLocal, type FisierLocal } from '@/lib/folder-local'
+import { cheiLocale, fisiereColegi, fisiereLocale, folderCitit, autorDocument, getEmailCurent, prenume, useFolderLocal, type FisierLocal } from '@/lib/folder-local'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import {
@@ -167,7 +167,7 @@ export function DocumenteModal({
 
       // fisierul nu se urca nicaieri: se tine minte doar ca exista (nume + tip)
       labels.forEach((lbl) => {
-        noi.push({ id: 'doc' + Date.now() + Math.random().toString(36).slice(2, 6), nume: file.name, eticheta: lbl })
+        noi.push({ id: 'doc' + Date.now() + Math.random().toString(36).slice(2, 6), nume: file.name, eticheta: lbl, adaugatDe: getEmailCurent() || undefined })
       })
       if (!eticheta && labels.length > 1) rezumat.push(file.name + ' → ' + labels.map(docLabelText).join(', '))
     }
@@ -387,7 +387,10 @@ export function DocumenteModal({
                         ))}
                         {fisiere.map((f) => (
                           <div key={f.id} className="flex items-center gap-1.5 text-[11.5px] text-st-green">
-                            <span className="min-w-0 flex-1 truncate">{f.nume}</span>
+                            <span className="min-w-0 flex-1 truncate">
+                              {f.nume}
+                              <span className="text-tx-3"> ({prenume(autorDocument(f))})</span>
+                            </span>
                             <MutaCategoria curent={key} nume={f.nume} onAlege={(k) => mutaDocument(f, k)} />
                             <button
                               type="button"

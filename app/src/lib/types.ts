@@ -25,6 +25,8 @@ export interface DocumentDosar {
   eticheta: string
   assetId?: string
   url?: string
+  /** Emailul celui care l-a bifat/încărcat (din 27.11.2026; cele vechi nu-l au) → „(Filip)” lângă document. */
+  adaugatDe?: string
 }
 
 export interface Dosar {
