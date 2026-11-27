@@ -94,6 +94,8 @@ export interface Dosar {
   /** Folosite de Rapoarte (Financiar) — existau in obiectul JS din index.html, netipizate. */
   comisionProcent?: number
   contractFinalIncarcat?: boolean
+  /** Emailul celui care a încărcat/citit contractul final (din 27.11.2026) → „Contract final (Filip)”. */
+  contractIncarcatDe?: string
 }
 
 export interface Serviciu {

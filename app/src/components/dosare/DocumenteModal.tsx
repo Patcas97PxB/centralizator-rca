@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { AlertTriangle, ArrowLeftRight, Check, Laptop, RefreshCw, Trash2, Upload } from 'lucide-react'
-import { cheiLocale, fisiereColegi, fisiereLocale, folderCitit, autorDocument, getEmailCurent, prenume, useFolderLocal, type FisierLocal } from '@/lib/folder-local'
+import { cheiLocale, fisiereColegi, fisiereLocale, folderCitit, AUTOR_VECHI, autorDocument, getEmailCurent, marcajContract, prenume, useFolderLocal, type FisierLocal } from '@/lib/folder-local'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import {
@@ -95,7 +95,7 @@ export function DocumenteModal({
     try {
       const file = await f.deschide()
       const r = await citesteContractFinal(file, latest.current as Dosar, setStatus)
-      if (r.valid) patch({ ...r.patch, contractFinalIncarcat: true })
+      if (r.valid) patch({ ...r.patch, ...marcajContract() })
       setStatus((r.valid ? '' : f.nume + ': ') + r.mesaj, !r.valid)
     } catch (e) {
       console.error(e)
@@ -155,7 +155,7 @@ export function DocumenteModal({
         setStatus('Se citește contractul final ' + file.name + '…')
         const r = await citesteContractFinal(file, { ...(latest.current as Dosar), ...dePatch }, setStatus)
         if (r.valid) {
-          dePatch = { ...dePatch, ...r.patch, contractFinalIncarcat: true }
+          dePatch = { ...dePatch, ...r.patch, ...marcajContract() }
           mesaje.push(r.mesaj)
         } else {
           labels = labels.filter((l) => l !== 'contract')
@@ -347,7 +347,7 @@ export function DocumenteModal({
                       )}
                     </div>
                     {doarFlag ? (
-                      <div className="truncate text-[11.5px] text-st-green">încărcat din „Editează” (Contract final)</div>
+                      <div className="truncate text-[11.5px] text-st-green">încărcat din „Editează” (Contract final) <span className="text-tx-3">({prenume(draft.contractIncarcatDe || AUTOR_VECHI)})</span></div>
                     ) : are ? (
                       <div className="mt-0.5 flex flex-col gap-0.5">
                         {locale.map((f) => (

@@ -5,6 +5,7 @@ import { citesteContractFinal } from '@/lib/contract-final-import'
 import { areContractFinal } from '@/lib/doc-intrare-iesire'
 import { DocIntrareIesireModal } from './DocIntrareIesireModal'
 import type { Dosar } from '@/lib/types'
+import { marcajContract } from '@/lib/folder-local'
 
 // Citeste contractul final (export winMentor) si completeaza/verifica campurile — daca datele nu se
 // potrivesc cu dosarul curent (alt nr. contract/dosar/auto/asigurator), NU completeaza nimic si avertizeaza.
@@ -25,7 +26,7 @@ export function ContractFinalSection({
     setSeIncarca(true)
     setStatus({ text: 'Se citește contractul final…', eroare: false })
     const r = await citesteContractFinal(file, draft, (text) => setStatus({ text, eroare: false }))
-    if (r.valid) onPatch({ ...r.patch, contractFinalIncarcat: true })
+    if (r.valid) onPatch({ ...r.patch, ...marcajContract() })
     setStatus({ text: r.mesaj, eroare: r.eroare })
     setSeIncarca(false)
   }

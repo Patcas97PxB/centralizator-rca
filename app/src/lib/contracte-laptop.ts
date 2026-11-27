@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { citesteContractFinal } from './contract-final-import'
 import { VERSIUNE_CLIENT } from './contract-final'
-import { fisiereLocale, useFolderLocal } from './folder-local'
+import { fisiereLocale, marcajContract, useFolderLocal } from './folder-local'
 import type { Dosar } from './types'
 
 // Contractele finale gasite in folderul de pe laptop se citesc singure, in fundal, imediat ce aplicatia
@@ -63,7 +63,7 @@ export function useCitireContracteLaptop(dosare: Dosar[], salveaza: (d: Dosar) =
             continue
           }
           const acum = ultimele.current.find((x) => x.id === id) ?? d
-          await salveaza({ ...acum, ...r.patch, contractFinalIncarcat: true })
+          await salveaza({ ...acum, ...r.patch, ...marcajContract() })
           seteaza(id, { stare: 'citit' })
         } catch (e) {
           console.error(e)

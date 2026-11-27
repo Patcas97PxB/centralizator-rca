@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { dateDinDosar, descarcaOdt, type DateIntrareIesire } from '@/lib/doc-intrare-iesire'
 import { citesteContractFinal } from '@/lib/contract-final-import'
-import { fisiereLocale, useFolderLocal } from '@/lib/folder-local'
+import { fisiereLocale, marcajContract, useFolderLocal } from '@/lib/folder-local'
 import { fmtDate } from '@/lib/rca-calc'
 import type { Dosar } from '@/lib/types'
 import { useDosareContext } from '@/contexts/DosareContext'
@@ -96,7 +96,7 @@ export function DocIntrareIesireModal({
         dataIntrare: pt.dataPlecareContract ? fmtDate(pt.dataPlecareContract) : s.dataIntrare,
         dataIesire: pt.dataPredareContract ? fmtDate(pt.dataPredareContract) : s.dataIesire,
       }))
-      onPatch({ ...pt, contractFinalIncarcat: true })
+      onPatch({ ...pt, ...marcajContract() })
       setCitire(
         pt.numeClient
           ? { text: 'Client citit din contract: ' + pt.numeClient, eroare: false }
