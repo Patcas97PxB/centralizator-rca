@@ -6,12 +6,26 @@ import { Input } from '@/components/ui/input'
 import { ESTE_DEMO, UTILIZATOR_DEMO } from '@/lib/demo'
 import { SiteFooter } from '@/components/layout/SiteFooter'
 import { DOMENIU_PERMIS } from '@/lib/autentificare'
+import { CHEIE_LINK_EXPIRAT } from '@/lib/supabase'
+
+function linkExpirat(): boolean {
+  try {
+    const da = !!sessionStorage.getItem(CHEIE_LINK_EXPIRAT)
+    sessionStorage.removeItem(CHEIE_LINK_EXPIRAT)
+    return da
+  } catch {
+    return false
+  }
+}
 
 // Pagina de login (redesign F4): un card simplu în centru, pe fundalul aplicației — fără raza de lumină,
 // halou, stele sau scântei (cererea utilizatorului: „fără efecte”). (Parcarea animată de dinainte e acum un
 // proiect separat: autonom-oradea-game.)
 
 const CHEIE_EMAIL = 'rca-ultim-email'
+const CAMP_CLS =
+  'h-11 rounded-xl border-border-strong bg-background text-[15px] text-foreground placeholder:text-tx-3 focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/25'
+const PAROLA_MIN = 8
 function emailSalvat(): string {
   try {
     return localStorage.getItem(CHEIE_EMAIL) ?? ''
@@ -21,11 +35,13 @@ function emailSalvat(): string {
 }
 
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { isLoading, isAuthenticated, login } = useAuth()
+  const { isLoading, isAuthenticated, trebuieParola, seteazaParola, email: emailCont, login } = useAuth()
   const [email, setEmail] = useState(emailSalvat)
   const [password, setPassword] = useState('')
   const [utilizator, setUtilizator] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() =>
+    linkExpirat() ? 'Linkul din email a expirat sau a fost deja folosit. Cere administratorului o invitație nouă.' : '',
+  )
   const [submitting, setSubmitting] = useState(false)
 
   // La delogare formularul revine gol (parola nu ramane completata).
@@ -38,6 +54,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (isLoading) {
     return <div className="flex min-h-svh items-center justify-center bg-background" />
   }
+
+  if (isAuthenticated && trebuieParola) return <AlegeParola email={emailCont} seteazaParola={seteazaParola} />
 
   if (isAuthenticated) return <>{children}</>
 
@@ -79,8 +97,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
   }
 
-  const campCls =
-    'h-11 rounded-xl border-border-strong bg-background text-[15px] text-foreground placeholder:text-tx-3 focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/25'
+  const campCls = CAMP_CLS
 
   return (
     <div className="relative flex min-h-svh flex-col bg-background">
@@ -169,6 +186,100 @@ export function AuthGate({ children }: { children: ReactNode }) {
             {submitting ? 'Se verifică…' : 'Intră'}
           </button>
         </form>
+        </div>
+      </main>
+      <SiteFooter className="pb-4" />
+    </div>
+  )
+}
+
+// Prima intrare dintr-o invitatie (sau dintr-un link de resetare): persoana isi alege singura parola,
+// o scrie de doua ori, apoi intra direct in aplicatie. Parola n-o vede nimeni altcineva.
+function AlegeParola({ email, seteazaParola }: { email: string; seteazaParola: (p: string) => Promise<string | null> }) {
+  const [parola, setParola] = useState('')
+  const [confirmare, setConfirmare] = useState('')
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (parola.length < PAROLA_MIN) return setError(`Parola trebuie să aibă cel puțin ${PAROLA_MIN} caractere.`)
+    if (parola !== confirmare) return setError('Parolele nu sunt la fel.')
+    setSubmitting(true)
+    setError('')
+    const msg = await seteazaParola(parola)
+    setSubmitting(false)
+    if (msg === 'retea') setError('Nu mă pot conecta la server. Verifică internetul și încearcă din nou.')
+    else if (msg && /different from the old/i.test(msg)) setError('Alege o parolă diferită de cea veche.')
+    else if (msg && /weak|least/i.test(msg)) setError('Parola e prea slabă. Alege una mai lungă.')
+    else if (msg) setError('Parola nu s-a putut salva. Încearcă din nou.')
+    else {
+      try {
+        localStorage.setItem(CHEIE_EMAIL, email.trim().toLowerCase())
+      } catch {
+        /* ignorat */
+      }
+    }
+  }
+
+  return (
+    <div className="relative flex min-h-svh flex-col bg-background">
+      <main className="relative flex flex-1 items-center justify-center px-4 py-10">
+        <div className="animate-fade-up w-full max-w-[400px]">
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            className="rounded-[20px] border border-border bg-card p-7 shadow-[var(--shadow-ambient)] sm:p-9"
+          >
+            <div className="relative mb-7 flex flex-col items-center gap-3 text-center">
+              <img src={assetUrl('/icons/logo.png')} alt="Centralizator RCA" className="h-14 w-auto light:hidden" />
+              <img src={assetUrl('/icons/logo-light.png')} alt="Centralizator RCA" className="hidden h-14 w-auto light:block" />
+              <div>
+                <h1 className="text-xl font-extrabold tracking-[-.01em] text-foreground">Alege-ți parola</h1>
+                <p className="mt-1 text-[13px] text-tx-3">
+                  Contul <span className="font-semibold text-tx-2">{email}</span>. Cu parola asta vei intra de acum înainte.
+                </p>
+              </div>
+            </div>
+            {/* campul ascuns ajuta managerul de parole sa salveze parola pe contul corect */}
+            <input type="email" autoComplete="username" value={email} readOnly hidden />
+            <label htmlFor="parolaNoua" className="mb-1.5 block text-[13px] font-semibold text-tx-2">
+              Parolă nouă
+            </label>
+            <Input
+              id="parolaNoua"
+              type="password"
+              autoComplete="new-password"
+              autoFocus
+              placeholder={`Cel puțin ${PAROLA_MIN} caractere`}
+              value={parola}
+              onChange={(e) => setParola(e.target.value)}
+              className={CAMP_CLS}
+            />
+            <label htmlFor="parolaConfirmare" className="mb-1.5 mt-4 block text-[13px] font-semibold text-tx-2">
+              Confirmă parola
+            </label>
+            <Input
+              id="parolaConfirmare"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Scrie parola din nou"
+              value={confirmare}
+              onChange={(e) => setConfirmare(e.target.value)}
+              className={CAMP_CLS}
+            />
+            <p role="alert" className="min-h-5 pt-2 text-[13px] font-medium text-st-red-tx">
+              {error}
+            </p>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="btn-brand-gradient mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-extrabold tracking-[.01em] disabled:cursor-wait disabled:opacity-80"
+            >
+              {submitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+              {submitting ? 'Se salvează…' : 'Salvează parola și intră'}
+            </button>
+          </form>
         </div>
       </main>
       <SiteFooter className="pb-4" />

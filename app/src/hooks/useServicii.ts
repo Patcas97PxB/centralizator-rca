@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { deleteServiciuRemote, fetchServicii, saveServiciuRemote } from '@/lib/servicii-storage'
 import type { Serviciu } from '@/lib/types'
+import { useSchimbariLive } from '@/lib/live'
 
 export function useServicii(enabled: boolean) {
   const [servicii, setServicii] = useState<Serviciu[]>([])
@@ -12,6 +13,10 @@ export function useServicii(enabled: boolean) {
   useEffect(() => {
     if (enabled) reload().catch(() => setServicii([]))
   }, [enabled, reload])
+
+  useSchimbariLive('servicii', enabled, () => {
+    reload().catch(() => {})
+  })
 
   const salveazaServiciu = useCallback(async (s: Serviciu) => {
     await saveServiciuRemote(s)

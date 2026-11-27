@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { deleteDosarRemote, fetchDosare, saveDosarRemote } from '@/lib/dosare-storage'
 import type { Dosar } from '@/lib/types'
+import { useSchimbariLive } from '@/lib/live'
 
 // Per dosar, ce versiuni (updated_at) a produs aceasta sesiune prin propriile salvari.
 // O salvare bazata pe o versiune veche DE-A NOASTRA (ex. salvari automate rapide din
@@ -62,6 +63,9 @@ export function useDosare(enabled: boolean) {
   useEffect(() => {
     if (enabled) reload()
   }, [enabled, reload])
+
+  // Ce salvează un coleg apare imediat și la tine (fără să reîncarci pagina).
+  useSchimbariLive('dosare', enabled, reimprospateaza)
 
   useEffect(() => {
     if (!enabled) return

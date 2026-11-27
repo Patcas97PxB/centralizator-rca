@@ -222,3 +222,14 @@ drop policy if exists "authenticated can delete documente" on storage.objects;
 create policy "autonom can upload documente" on storage.objects for insert to authenticated with check (bucket_id = 'documente' and public.e_utilizator_autonom());
 create policy "autonom can read documente" on storage.objects for select to authenticated using (bucket_id = 'documente' and public.e_utilizator_autonom());
 create policy "autonom can delete documente" on storage.objects for delete to authenticated using (bucket_id = 'documente' and public.e_utilizator_autonom());
+-- Modificări live între colegi: tabelele dosare și servicii trimit schimbările prin Supabase Realtime.
+-- Realtime respectă RLS: fiecare cont primește doar ce are voie să vadă (regula „doar @autonom.com”).
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'dosare') then
+    alter publication supabase_realtime add table public.dosare;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'servicii') then
+    alter publication supabase_realtime add table public.servicii;
+  end if;
+end $$;

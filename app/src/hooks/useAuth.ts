@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase } from '@/lib/supabase'
+import { CHEIE_SETEAZA_PAROLA, supabase } from '@/lib/supabase'
 import { ESTE_DEMO, deblocheazaDemo, esteDeblocat, iesiDemo } from '@/lib/demo'
 import { emailPermis } from '@/lib/autentificare'
 
@@ -26,11 +26,20 @@ function useAuthDemo() {
     // Starea `deblocat` e locala fiecarui useAuth(): AuthGate nu afla de iesirea din antet → reincarcare.
     window.location.reload()
   }, [])
-  return { session: null as Session | null, email: '', isLoading: deblocat === undefined, isAuthenticated: !!deblocat, login, logout }
+  const seteazaParola = useCallback(async (_p: string) => null as string | null, [])
+  return { session: null as Session | null, email: '', isLoading: deblocat === undefined, isAuthenticated: !!deblocat, trebuieParola: false, seteazaParola, login, logout }
 }
 
 function useAuthSupabase() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
+  // Venit din linkul de invitatie/resetare → isi alege parola inainte sa intre in aplicatie.
+  const [trebuieParola, setTrebuieParola] = useState(() => {
+    try {
+      return !!sessionStorage.getItem(CHEIE_SETEAZA_PAROLA)
+    } catch {
+      return false
+    }
+  })
 
   useEffect(() => {
     // O sesiune ramasa de la un cont care nu e Autonom (ex. contul vechi, partajat) se inchide.
@@ -43,7 +52,10 @@ function useAuthSupabase() {
       }
     }
     supabase.auth.getSession().then(({ data }) => aplica(data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => aplica(s))
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === 'PASSWORD_RECOVERY') setTrebuieParola(true)
+      aplica(s)
+    })
     return () => sub.subscription.unsubscribe()
   }, [])
 
@@ -56,12 +68,35 @@ function useAuthSupabase() {
     return error.message
   }, [])
 
+  const seteazaParola = useCallback(async (parola: string) => {
+    const { error } = await supabase.auth.updateUser({ password: parola })
+    if (error) {
+      if (error.name === 'AuthRetryableFetchError' || !error.status || !navigator.onLine) return 'retea'
+      return error.message
+    }
+    try {
+      sessionStorage.removeItem(CHEIE_SETEAZA_PAROLA)
+    } catch {
+      /* ignorat */
+    }
+    setTrebuieParola(false)
+    return null
+  }, [])
+
   const logout = useCallback(async () => {
+    try {
+      sessionStorage.removeItem(CHEIE_SETEAZA_PAROLA)
+    } catch {
+      /* ignorat */
+    }
+    setTrebuieParola(false)
     await supabase.auth.signOut()
   }, [])
 
   return {
     session,
+    trebuieParola: !!session && trebuieParola,
+    seteazaParola,
     email: session?.user.email ?? '',
     isLoading: session === undefined,
     isAuthenticated: !!session,
