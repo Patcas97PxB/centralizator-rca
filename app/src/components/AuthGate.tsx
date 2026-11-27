@@ -7,6 +7,7 @@ import { ESTE_DEMO, UTILIZATOR_DEMO } from '@/lib/demo'
 import { SiteFooter } from '@/components/layout/SiteFooter'
 import { DOMENIU_PERMIS } from '@/lib/autentificare'
 import { CHEIE_LINK_EXPIRAT } from '@/lib/supabase'
+import { trimiteLinkParola } from '@/lib/conturi'
 
 function linkExpirat(): boolean {
   try {
@@ -43,6 +44,26 @@ export function AuthGate({ children }: { children: ReactNode }) {
     linkExpirat() ? 'Linkul din email a expirat sau a fost deja folosit. Cere administratorului o invitație nouă.' : '',
   )
   const [submitting, setSubmitting] = useState(false)
+  const [info, setInfo] = useState('')
+  const [seTrimite, setSeTrimite] = useState(false)
+
+  // „Am uitat parola”: link pe mail → ecranul „Alege-ți parola” (același ca la invitație)
+  async function amUitatParola() {
+    setError('')
+    setInfo('')
+    if (!email.trim()) {
+      setError('Scrie mai întâi adresa de email, apoi apasă din nou „Am uitat parola”.')
+      return
+    }
+    setSeTrimite(true)
+    const msg = await trimiteLinkParola(email)
+    setSeTrimite(false)
+    if (msg === 'domeniu') setError(`Accesul e permis doar cu adresa de email ${DOMENIU_PERMIS}.`)
+    else if (msg === 'retea') setError('Nu mă pot conecta la server. Verifică internetul și încearcă din nou.')
+    else if (msg === 'limita') setError('S-au trimis prea multe mailuri în ultima vreme. Încearcă din nou peste o oră.')
+    else if (msg) setError('Linkul nu s-a putut trimite. Încearcă din nou.')
+    else setInfo(`Dacă există un cont pentru ${email.trim().toLowerCase()}, ți-am trimis pe mail un link ca să-ți alegi o parolă nouă. Verifică și Spam.`)
+  }
 
   // La delogare formularul revine gol (parola nu ramane completata).
   const [eraLogat, setEraLogat] = useState(isAuthenticated)
@@ -174,9 +195,27 @@ export function AuthGate({ children }: { children: ReactNode }) {
             onChange={(e) => setPassword(e.target.value)}
             className={campCls}
           />
-          <p role="alert" className="min-h-5 pt-2 text-[13px] font-medium text-st-red-tx">
-            {error}
-          </p>
+          {!ESTE_DEMO && (
+            <div className="mt-1.5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => void amUitatParola()}
+                disabled={seTrimite}
+                className="text-[12.5px] font-semibold text-accent-tx hover:underline disabled:opacity-60"
+              >
+                {seTrimite ? 'Se trimite…' : 'Am uitat parola'}
+              </button>
+            </div>
+          )}
+          {info && !error ? (
+            <p role="status" className="pt-2 text-[13px] font-medium leading-snug text-st-green-tx">
+              {info}
+            </p>
+          ) : (
+            <p role="alert" className="min-h-5 pt-2 text-[13px] font-medium text-st-red-tx">
+              {error}
+            </p>
+          )}
           <button
             type="submit"
             disabled={submitting}

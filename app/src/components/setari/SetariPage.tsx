@@ -19,6 +19,10 @@ import { alegeFolder, deconecteaza, permiteCitirea, rescaneaza, useFolderLocal }
 import { setMotionPref, useMotionPref } from '@/lib/motion-pref'
 import { setTema, useTema } from '@/lib/tema'
 import { cn } from '@/lib/utils'
+import { ConturiCard } from './ConturiCard'
+import { useAuth } from '@/hooks/useAuth'
+import { esteAdmin } from '@/lib/conturi'
+import { ESTE_DEMO } from '@/lib/demo'
 
 const BTN =
   'inline-flex h-9 items-center gap-1.5 rounded-lg border border-border-strong px-3.5 text-[13px] font-bold text-foreground transition-colors hover:bg-surface-hover disabled:opacity-60'
@@ -54,6 +58,7 @@ export function SetariPage() {
   const [pending, setPending] = useState<{ dosare: number; servicii: number; deSters: number; noi: number; run: () => void } | null>(null)
   const [eroare, setEroare] = useState('')
   const [recuperare, setRecuperare] = useState(false)
+  const { email: emailEu } = useAuth()
 
   async function onFile(file: File) {
     setEroare('')
@@ -224,6 +229,8 @@ export function SetariPage() {
           </button>
         </div>
       </Card>
+
+      {!ESTE_DEMO && esteAdmin(emailEu) && <ConturiCard Card={Card} emailEu={emailEu.toLowerCase()} />}
 
       <RecuperareModal open={recuperare} onClose={() => setRecuperare(false)} />
 
