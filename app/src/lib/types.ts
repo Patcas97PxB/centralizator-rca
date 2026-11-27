@@ -96,6 +96,8 @@ export interface Dosar {
   contractFinalIncarcat?: boolean
   /** Emailul celui care a încărcat/citit contractul final (din 27.11.2026) → „Contract final (Filip)”. */
   contractIncarcatDe?: string
+  /** Cine ce a făcut în dosar, cele mai noi primele (lib/jurnal.ts) — pentru „Activitate recentă”. */
+  jurnal?: { la: string; cine: string; ce: string }[]
 }
 
 export interface Serviciu {

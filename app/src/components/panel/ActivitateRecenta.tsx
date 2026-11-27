@@ -1,6 +1,25 @@
 import { Activity } from 'lucide-react'
 import { etapaDosar } from '@/lib/rca-calc'
 import { ETAPA_META, type Dosar } from '@/lib/types'
+import { prenume } from '@/lib/folder-local'
+
+interface Rand {
+  cheie: string
+  dosar: Dosar
+  la: string
+  cine: string
+  ce: string
+}
+
+// Din jurnalul fiecărui dosar (lib/jurnal.ts): cine ce a făcut. Dosarele fără jurnal (schimbate înainte de
+// 27.11.2026) apar ca înainte, „actualizat”, fără nume.
+function randuri(dosare: Dosar[]): Rand[] {
+  return dosare.flatMap((d) => {
+    const j = d.jurnal ?? []
+    if (j.length) return j.map((x, i) => ({ cheie: d.id + i, dosar: d, la: x.la, cine: x.cine, ce: x.ce }))
+    return d.updatedAt ? [{ cheie: d.id, dosar: d, la: d.updatedAt, cine: '', ce: 'actualizat' }] : []
+  })
+}
 
 function timpRelativ(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime()
@@ -23,10 +42,8 @@ export function ActivitateRecenta({
   /** Click pe un rand: te duce la cardul dosarului. */
   onAlege?: (id: string) => void
 }) {
-  const recente = dosare
-    .filter((d) => d.updatedAt)
-    .slice()
-    .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
+  const recente = randuri(dosare)
+    .sort((a, b) => b.la.localeCompare(a.la))
     .slice(0, limit)
 
   return (
@@ -39,10 +56,11 @@ export function ActivitateRecenta({
         <p className="text-xs text-muted-foreground">Nicio modificare încă.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
-          {recente.map((d) => {
+          {recente.map((r) => {
+            const d = r.dosar
             const c = ETAPA_META[etapaDosar(d)].color
             return (
-              <li key={d.id}>
+              <li key={r.cheie}>
                 <button
                   type="button"
                   onClick={() => onAlege?.(d.id)}
@@ -55,8 +73,11 @@ export function ActivitateRecenta({
                     aria-hidden="true"
                   />
                   <div className="min-w-0">
-                    <div className="truncate font-bold text-foreground">Dosar {d.nrAutoPagubit || d.nrDosar || '—'} actualizat</div>
-                    <div className="mt-px text-tx-3">{timpRelativ(d.updatedAt as string)}</div>
+                    <div className="line-clamp-2 text-foreground">
+                      {r.cine && <span className="font-bold">{prenume(r.cine)} </span>}
+                      {r.cine ? r.ce : 'Dosar actualizat'} · <span className="font-bold">{d.nrAutoPagubit || d.nrDosar || '—'}</span>
+                    </div>
+                    <div className="mt-px text-tx-3">{timpRelativ(r.la)}</div>
                   </div>
                 </button>
               </li>

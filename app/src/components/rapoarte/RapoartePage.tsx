@@ -74,7 +74,7 @@ export function RapoartePage({ onAlegeDosar }: { onAlegeDosar?: (id: string) => 
       {/* Mutate din coloana din dreapta a paginii Dosare (redesign F4) */}
       <div className="grid gap-4 md:grid-cols-2">
         <StatisticiRapide dosare={dosare} />
-        <ActivitateRecenta dosare={dosare} onAlege={onAlegeDosar} />
+        <ActivitateRecenta dosare={dosare} limit={8} onAlege={onAlegeDosar} />
       </div>
 
       <div className="flex flex-wrap items-end gap-3 rounded-[20px] border border-border bg-card p-3.5">

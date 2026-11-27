@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { deleteDosarRemote, fetchDosare, saveDosarRemote } from '@/lib/dosare-storage'
 import type { Dosar } from '@/lib/types'
 import { useSchimbariLive } from '@/lib/live'
+import { cuJurnal } from '@/lib/jurnal'
 
 // Per dosar, ce versiuni (updated_at) a produs aceasta sesiune prin propriile salvari.
 // O salvare bazata pe o versiune veche DE-A NOASTRA (ex. salvari automate rapide din
@@ -99,7 +100,10 @@ export function useDosare(enabled: boolean) {
       }
       const vecheA = dinUrma ? obiecte.get(d.updatedAt!) : undefined
       const ultimaA = dinUrma ? obiecte.get(u!.ultima) : undefined
-      const deSalvat = vecheA && ultimaA ? imbina(vecheA, ultimaA, d) : d
+      const imbinat = vecheA && ultimaA ? imbina(vecheA, ultimaA, d) : d
+      // „Activitate recentă”: cine ce a schimbat față de versiunea din listă
+      const dinListaAcum = dosareRef.current.find((x) => x.id === d.id)
+      const deSalvat = cuJurnal(dinListaAcum, imbinat)
       const updatedAt = await saveDosarRemote(deSalvat, baza, forteaza)
       const vechi = new Set(u?.vechi)
       if (baza) vechi.add(baza)
