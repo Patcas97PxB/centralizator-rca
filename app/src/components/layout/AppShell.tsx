@@ -25,7 +25,6 @@ export function AppShell({
   onDate,
   onDocII,
   onMail,
-  onLipsa,
   onCautare,
   children,
 }: {
@@ -42,13 +41,12 @@ export function AppShell({
   onDate: () => void
   onDocII: () => void
   onMail: () => void
-  onLipsa: () => void
   onCautare: () => void
   children: ReactNode
 }) {
   return (
     <SidebarProvider style={{ '--sidebar-width': '245px' } as CSSProperties}>
-      <AppSidebar active={active} onSelect={onSelect} badgeDosare={deSunat.length} onDeviz={onDeviz} onPdf={onPdf} onTarif={onTarif} onDate={onDate} onDocII={onDocII} onMail={onMail} onLipsa={onLipsa} />
+      <AppSidebar active={active} onSelect={onSelect} badgeDosare={deSunat.length} onDeviz={onDeviz} onPdf={onPdf} onTarif={onTarif} onDate={onDate} onDocII={onDocII} onMail={onMail} />
       <SidebarInset>
         {ESTE_DEMO && <DemoBanner />}
         <Header

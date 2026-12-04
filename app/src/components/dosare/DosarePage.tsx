@@ -19,6 +19,8 @@ import { DocumenteModal } from './DocumenteModal'
 import { DosarPanou } from './DosarPanou'
 import { DeFacutAzi } from './DeFacutAzi'
 import { EtapeTabs } from './EtapeTabs'
+import { DocumenteLipsa } from '@/components/unelte/DocumenteLipsa'
+import { mergiLaCardDosar } from '@/lib/mergi-la-dosar'
 
 /** Actiune ceruta din bara de jos de pe mobil (id nou la fiecare apasare). */
 export type ActiuneRapida = { id: number; tip: 'nou' } | { id: number; tip: 'deviz'; an: AnalizaDeviz }
@@ -45,6 +47,7 @@ export function DosarePage({ actiune, onActiuneFolosita }: { actiune?: ActiuneRa
     return { ...rest, predatBifat: false, notes: '' }
   }, [exempluTur])
   const faraSalvare = async (d: Dosar) => d.id
+  const [lipsaDeschis, setLipsaDeschis] = useState(false)
   const [modalDeschis, setModalDeschis] = useState(false)
   const [dosarActiv, setDosarActiv] = useState<Dosar | null>(null)
   const [initialDraft, setInitialDraft] = useState<Partial<Dosar> | null>(null)
@@ -181,8 +184,16 @@ export function DosarePage({ actiune, onActiuneFolosita }: { actiune?: ActiuneRa
         <div className="min-w-0 space-y-4">
 
           <div data-tur="filtre" className="rounded-[20px] border border-border bg-card p-3">
-            <FilterBar filtre={filtre} onChange={setFiltre} servicii={servicii} onExport={() => exportDosareXlsx(filtrate)} nrAleMele={remindere(dosare).length} deschisTur={deschisTur === 'filtre'} />
+            <FilterBar filtre={filtre} onChange={setFiltre} servicii={servicii} onExport={() => exportDosareXlsx(filtrate)} nrAleMele={remindere(dosare).length} deschisTur={deschisTur === 'filtre'} onDocumenteLipsa={() => setLipsaDeschis(true)} />
           </div>
+          <DocumenteLipsa
+            open={lipsaDeschis}
+            onClose={() => setLipsaDeschis(false)}
+            onAlegeDosar={(id) => {
+              setFiltre(filtreImplicite)
+              mergiLaCardDosar(id)
+            }}
+          />
 
           <DeFacutAzi
             dosare={dosare}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bell, Download, Search, SlidersHorizontal } from 'lucide-react'
+import { Bell, Download, ListChecks, Search, SlidersHorizontal } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
@@ -27,6 +27,7 @@ export function FilterBar({
   onExport,
   nrAleMele,
   deschisTur,
+  onDocumenteLipsa,
 }: {
   filtre: DosareFiltre
   onChange: (next: DosareFiltre) => void
@@ -36,6 +37,8 @@ export function FilterBar({
   nrAleMele: number
   /** tutorialul ține deschise „Filtre avansate” */
   deschisTur?: boolean
+  /** Deschide fereastra „Documente lipsă” (dosarele fără deviz / fără un anumit document). */
+  onDocumenteLipsa: () => void
 }) {
   const activeFiltreAvansate = !!(
     filtre.service ||
@@ -58,6 +61,16 @@ export function FilterBar({
         />
       </div>
 
+      <button
+        type="button"
+        onClick={onDocumenteLipsa}
+        title="Dosarele fără deviz sau fără un anumit document — bifezi documentele pe toate dosarele"
+        aria-label="Documente lipsă"
+        className={cn(CONTROL, 'hidden shrink-0 md:flex items-center gap-1.5 whitespace-nowrap border px-2.5 text-tx-2 hover:text-foreground sm:px-3')}
+      >
+        <ListChecks className="size-4" aria-hidden="true" />
+        <span className="hidden sm:inline">Documente lipsă</span>
+      </button>
 
       <Popover open={filtreDeschise || !!deschisTur} onOpenChange={setFiltreDeschise}>
         <PopoverTrigger asChild>

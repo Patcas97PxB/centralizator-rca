@@ -31,7 +31,9 @@ const SCURT: Record<string, string> = {
   pv_predare: 'PV',
 }
 
-type Mod = 'fara_deviz' | 'lipsuri'
+/** Ce document lipsește: o cheie din DOCUMENT_LABELS_NUMARATE sau „oricare”. */
+type Fara = string
+const ORICARE = 'oricare'
 type Stare = 'fisier' | 'manual' | 'na' | 'lipsa'
 
 const cheieDoc = (e: string) => ETICHETE_VECHI[e] ?? e
@@ -62,12 +64,15 @@ function urmatoarea(d: Dosar, key: string, s: Stare): Partial<Dosar> | null {
   return null
 }
 
-const lipsesteDeviz = (d: Dosar, f: StareFolder) => stareDoc(d, 'deviz', cheiLocale(f, d)) === 'lipsa'
+function ii_lipseste(d: Dosar, f: StareFolder, fara: Fara): boolean {
+  const locale = cheiLocale(f, d)
+  return fara === ORICARE ? docStatus(d, locale).missing.length > 0 : stareDoc(d, fara, locale) === 'lipsa'
+}
 
 export function DocumenteLipsa({ open, onClose, onAlegeDosar }: { open: boolean; onClose: () => void; onAlegeDosar: (id: string) => void }) {
   const { dosare, salveazaDosar } = useDosareContext()
   const folder = useFolderLocal()
-  const [mod, setMod] = useState<Mod>('fara_deviz')
+  const [fara, setFara] = useState<Fara>('deviz')
   const [siFinalizate, setSiFinalizate] = useState(false)
   const [cauta, setCauta] = useState('')
   const [eroare, setEroare] = useState('')
@@ -79,7 +84,7 @@ export function DocumenteLipsa({ open, onClose, onAlegeDosar }: { open: boolean;
 
   const potrivite = (d: Dosar) => {
     if (!siFinalizate && etapaDosar(d) === 'finalizat') return false
-    return mod === 'fara_deviz' ? lipsesteDeviz(d, folder) : docStatus(d, cheiLocale(folder, d)).missing.length > 0
+    return ii_lipseste(d, folder, fara)
   }
 
   useEffect(() => {
@@ -90,7 +95,7 @@ export function DocumenteLipsa({ open, onClose, onAlegeDosar }: { open: boolean;
     }
     setIds(dosare.filter(potrivite).map((d) => d.id))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, mod, siFinalizate])
+  }, [open, fara, siFinalizate])
 
   const randuri = useMemo(() => {
     const dupaId = new Map(dosare.map((d) => [d.id, d]))
@@ -102,10 +107,9 @@ export function DocumenteLipsa({ open, onClose, onAlegeDosar }: { open: boolean;
   // câte dosare ar intra în fiecare filtru acum (numărul de pe butoane)
   const numar = useMemo(() => {
     const vizibile = dosare.filter((d) => siFinalizate || etapaDosar(d) !== 'finalizat')
-    return {
-      fara_deviz: vizibile.filter((d) => lipsesteDeviz(d, folder)).length,
-      lipsuri: vizibile.filter((d) => docStatus(d, cheiLocale(folder, d)).missing.length > 0).length,
-    }
+    const n: Record<string, number> = {}
+    for (const k of [ORICARE, ...DOCUMENT_LABELS_NUMARATE]) n[k] = vizibile.filter((d) => ii_lipseste(d, folder, k)).length
+    return n
   }, [dosare, folder, siFinalizate])
 
   function schimba(d: Dosar, key: string, s: Stare) {
@@ -134,19 +138,24 @@ export function DocumenteLipsa({ open, onClose, onAlegeDosar }: { open: boolean;
       <DialogContent showCloseButton={false} className={cn(FEREASTRA_MARE, 'sm:max-w-[1040px]')}>
         <FereastraAntet
           titlu="Documente lipsă"
-          subtitlu="Bifează documentele pe toate dosarele dintr-un singur loc"
+          subtitlu="Alege ce document lipsește și bifează-l pe toate dosarele dintr-un singur loc"
           onClose={onClose}
         />
 
         <div className="flex flex-col gap-3 px-5 py-4">
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" aria-pressed={mod === 'fara_deviz'} onClick={() => setMod('fara_deviz')} className={chip(mod === 'fara_deviz')}>
-              <b className="font-extrabold text-foreground">{numar.fara_deviz}</b> fără deviz
+            <span className="text-[13px] font-bold text-foreground">Fără:</span>
+            {DOCUMENT_LABELS_NUMARATE.map((k) => (
+              <button key={k} type="button" aria-pressed={fara === k} onClick={() => setFara(k)} title={'Dosarele fără ' + docLabelText(k)} className={chip(fara === k)}>
+                {SCURT[k] ?? k} <b className={cn('font-extrabold tabular-nums', numar[k] ? 'text-foreground' : 'text-tx-3')}>{numar[k]}</b>
+              </button>
+            ))}
+            <button type="button" aria-pressed={fara === ORICARE} onClick={() => setFara(ORICARE)} title="Dosarele cărora le lipsește cel puțin un document" className={chip(fara === ORICARE)}>
+              Orice document <b className="font-extrabold tabular-nums text-foreground">{numar[ORICARE]}</b>
             </button>
-            <button type="button" aria-pressed={mod === 'lipsuri'} onClick={() => setMod('lipsuri')} className={chip(mod === 'lipsuri')}>
-              <b className="font-extrabold text-foreground">{numar.lipsuri}</b> cu documente lipsă
-            </button>
-            <label className="ml-1 flex cursor-pointer items-center gap-2 text-[13px] text-tx-2">
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex cursor-pointer items-center gap-2 text-[13px] text-tx-2">
               <input
                 type="checkbox"
                 checked={siFinalizate}
@@ -176,7 +185,7 @@ export function DocumenteLipsa({ open, onClose, onAlegeDosar }: { open: boolean;
 
           {randuri.length === 0 ? (
             <div className="rounded-xl border border-border px-4 py-10 text-center text-[14px] text-tx-2">
-              {cauta ? 'Niciun dosar nu se potrivește căutării.' : mod === 'fara_deviz' ? 'Toate dosarele au deviz.' : 'Niciun dosar cu documente lipsă.'}
+              {cauta ? 'Niciun dosar nu se potrivește căutării.' : fara === ORICARE ? 'Niciun dosar cu documente lipsă.' : `Toate dosarele au ${SCURT[fara] ?? fara}.`}
             </div>
           ) : (
             <div className="scroll-fin overflow-x-auto rounded-xl border border-border">
@@ -185,7 +194,7 @@ export function DocumenteLipsa({ open, onClose, onAlegeDosar }: { open: boolean;
                   <tr className="bg-surface-2 text-left text-[11.5px] font-bold uppercase tracking-wide text-tx-3">
                     <th className="sticky left-0 z-[1] bg-surface-2 px-3 py-2.5">Dosar</th>
                     {DOCUMENT_LABELS_NUMARATE.map((k) => (
-                      <th key={k} title={docLabelText(k)} className="px-1 py-2.5 text-center">
+                      <th key={k} title={docLabelText(k)} className={cn('px-1 py-2.5 text-center', k === fara && 'bg-primary/15 text-foreground')}>
                         {SCURT[k] ?? k}
                       </th>
                     ))}
@@ -226,7 +235,7 @@ export function DocumenteLipsa({ open, onClose, onAlegeDosar }: { open: boolean;
                         {DOCUMENT_LABELS_NUMARATE.map((k) => {
                           const s = stareDoc(d, k, locale)
                           return (
-                            <td key={k} className="px-1 py-2 text-center">
+                            <td key={k} className={cn('px-1 py-2 text-center', k === fara && 'bg-primary/[.07]')}>
                               <button
                                 type="button"
                                 disabled={s === 'fisier'}

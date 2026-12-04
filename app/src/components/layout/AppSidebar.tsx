@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Calculator, CalendarClock, Coins, FilePen, FileText, Mail, ListChecks } from 'lucide-react'
+import { Calculator, CalendarClock, Coins, FilePen, FileText, Mail } from 'lucide-react'
 import { Sidebar, SidebarContent, SidebarHeader, useSidebar } from '@/components/ui/sidebar'
 import { useAtentieSetari } from '@/lib/atentie-setari'
 import { assetUrl } from '@/lib/asset-url'
@@ -64,7 +64,6 @@ export function AppSidebar({
   onDate,
   onDocII,
   onMail,
-  onLipsa,
 }: {
   active: SectionKey
   onSelect: (key: SectionKey) => void
@@ -75,7 +74,6 @@ export function AppSidebar({
   onDate: () => void
   onDocII: () => void
   onMail: () => void
-  onLipsa: () => void
 }) {
   const { setOpenMobile } = useSidebar()
   const atentie = useAtentieSetari()
@@ -135,7 +133,6 @@ export function AppSidebar({
             { tur: 'u-date', label: 'Calculator de date', icon: CalendarClock, onClick: onDate },
             { tur: 'u-mail', label: 'Creare mail', icon: Mail, onClick: onMail },
             { tur: 'u-docii', label: 'Document intrare/ieșire', icon: FileText, onClick: onDocII },
-            { tur: 'u-lipsa', label: 'Documente lipsă', icon: ListChecks, onClick: onLipsa },
           ].map((u) => (
             <Rand
               key={u.label}
