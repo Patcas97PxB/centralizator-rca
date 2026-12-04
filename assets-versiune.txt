@@ -73,8 +73,8 @@ hilux-BH9BiiqQ.png
 hilux-u-2Cq3H3.png
 i20-BO6YWlCD.png
 i20-DI4f3vV9.png
-index-Bl5OBmU_.css
-index-BzaEg3sW.js
+index-BOAI5MF2.css
+index-D8AJuL3B.js
 jogger-Chqhxk-R.png
 jogger-D0twqGDW.png
 kuga-CErbnjpY.png
