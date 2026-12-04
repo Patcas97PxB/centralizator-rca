@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
-import { Calculator, CalendarClock, Coins, FilePen, FileText, Mail, NotebookPen } from 'lucide-react'
+import { Calculator, CalendarClock, Coins, FilePen, FileText, ListChecks, Mail, NotebookPen } from 'lucide-react'
 import type { AnalizaDeviz } from '@/lib/deviz-analiza'
 import { filtreImplicite } from '@/lib/dosare-filter'
 import { mergiLaCardDosar } from '@/lib/mergi-la-dosar'
@@ -22,6 +22,7 @@ import { CalculatorDate } from '@/components/unelte/CalculatorDate'
 import { CautareRapida, type ComandaRapida } from '@/components/unelte/CautareRapida'
 import { DocIntrareIesireModal } from '@/components/dosare/DocIntrareIesireModal'
 import { CreareMail } from '@/components/unelte/CreareMail'
+import { DocumenteLipsa } from '@/components/unelte/DocumenteLipsa'
 import { Tur } from '@/components/tur/Tur'
 import { useStareTur } from '@/lib/tur'
 import { ID_CONTRACT_TUR, ID_PANOU_TUR } from '@/lib/tur-demo'
@@ -72,6 +73,7 @@ function AppContent() {
   const [cautareDeschisa, setCautareDeschisa] = useState(false)
   const [docIIDeschis, setDocIIDeschis] = useState(false)
   const [mailDeschis, setMailDeschis] = useState(false)
+  const [lipsaDeschis, setLipsaDeschis] = useState(false)
   const deschidePdf = () => {
     setPdfIncarcat(true)
     setPdfDeschis(true)
@@ -96,6 +98,7 @@ function AppContent() {
     { cheie: 'tarif', titlu: 'Verificare tarif', icon: <Coins className={ICON} />, actiune: () => setTarifDeschis(true) },
     { cheie: 'date', titlu: 'Calculator de date', icon: <CalendarClock className={ICON} />, actiune: () => setDateDeschis(true) },
     { cheie: 'mail', titlu: 'Creare mail', icon: <Mail className={ICON} />, actiune: () => setMailDeschis(true) },
+    { cheie: 'lipsa', titlu: 'Documente lipsă (fără deviz)', icon: <ListChecks className={ICON} />, actiune: () => setLipsaDeschis(true) },
     { cheie: 'intrare-iesire', titlu: 'Document intrare/ieșire', icon: <FileText className={ICON} />, actiune: () => setDocIIDeschis(true) },
   ]
   function porneste(a: { tip: 'nou' } | { tip: 'deviz'; an: AnalizaDeviz }) {
@@ -124,6 +127,7 @@ function AppContent() {
       onDate={() => setDateDeschis(true)}
       onDocII={() => setDocIIDeschis(true)}
       onMail={() => setMailDeschis(true)}
+      onLipsa={() => setLipsaDeschis(true)}
       onCautare={() => setCautareDeschisa(true)}
     >
       {active === 'dosare' && <DosarePage actiune={actiune} onActiuneFolosita={() => setActiune(null)} />}
@@ -163,6 +167,7 @@ function AppContent() {
         dosarInitial={turDeschis === 'mail' ? ID_PANOU_TUR : undefined}
         onClose={() => setMailDeschis(false)}
       />
+      <DocumenteLipsa open={lipsaDeschis} onClose={() => setLipsaDeschis(false)} onAlegeDosar={alegeDosar} />
       <Tur gata={!loading} onDosare={laDosare} onPagina={setActive} onNou={() => porneste({ tip: 'nou' })} />
       <CautareRapida open={cautareDeschisa || turDeschis === 'cautare'} onClose={() => setCautareDeschisa(false)} onAlegeDosar={alegeDosar} comenzi={comenzi} />
 
