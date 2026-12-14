@@ -637,8 +637,8 @@ const PASI: Pas[] = [
     titlu: 'Creare mail',
     text: () => (
       <>
-        Alegi dosarul și primești <b>subiectul și textul mailului gata scrise</b>, după modelul obișnuit: dosar, model mașină,
-        proprietar, starea mașinii.
+        Alegi dosarul și tipul lui (RCA, decontare directă, casco cu regres, casco) și primești <b>subiectul după procedura
+        autoînlocuire</b> și textul mailului gata scrise.
       </>
     ),
     detalii: [
@@ -650,7 +650,7 @@ const PASI: Pas[] = [
       </>,
       <>Merge și fără dosar, cu câmpurile completate de mână.</>,
     ],
-    exemplu: <>Subiect: BH01EXE/ RCA/ HDR 100001/ ASIGURATOR ORAȘ</>,
+    exemplu: <>Subiect: BH 01 EXE / RCA / HDR100001 / Hellas</>,
   },
   {
     capitol: 'Unelte',

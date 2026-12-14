@@ -6,7 +6,19 @@ import { AlegeDosar } from '@/components/unelte/VerificareTarif'
 import { ServiceCombobox } from '@/components/dosare/ServiceCombobox'
 import { useDosareContext } from '@/contexts/DosareContext'
 import { cheiLocale, useFolderLocal } from '@/lib/folder-local'
-import { RANDURI_MAIL, campuriDinDosar, htmlMail, stariDinDosar, textMail, type CampuriMail, type StareRand } from '@/lib/mail-dosar'
+import {
+  RANDURI_MAIL,
+  TIPURI_DOSAR,
+  campuriDinDosar,
+  htmlMail,
+  stariDinDosar,
+  subiectMail,
+  textMail,
+  type CampuriMail,
+  type PartiSubiect,
+  type StareRand,
+} from '@/lib/mail-dosar'
+import { KNOWN_INSURERS } from '@/lib/asiguratori'
 import { cn } from '@/lib/utils'
 
 // Unealta „Creare mail” (meniul lateral → Unelte, Ctrl+K): alegi dosarul → subiectul și textul mailului către
@@ -18,7 +30,6 @@ const CAMP =
 const ETICHETA = 'mb-1 block text-[12.5px] font-semibold text-tx-2'
 
 const CHEIE_LEAD = 'rca-mail-lead'
-const CHEIE_AGENTIE = 'rca-mail-agentie'
 const citeste = (k: string, implicit: string) => {
   try {
     return localStorage.getItem(k) ?? implicit
@@ -88,8 +99,7 @@ export function CreareMail({ open, onClose, dosarInitial }: { open: boolean; onC
   const [dosarId, setDosarId] = useState('')
   const [leadObisnuit, setLeadObisnuit] = useState(() => citeste(CHEIE_LEAD, 'WALK IN'))
   const dosarAles = dosare.find((x) => x.id === dosarId) ?? null
-  const [agentie, setAgentie] = useState(() => citeste(CHEIE_AGENTIE, 'ORADEA'))
-  const [c, setC] = useState<CampuriMail>(() => campuriDinDosar(null, '', citeste(CHEIE_LEAD, 'WALK IN')))
+  const [c, setC] = useState<CampuriMail>(() => campuriDinDosar(null, citeste(CHEIE_LEAD, 'WALK IN')))
   const [stari, setStari] = useState<StareRand[]>(() => stariDinDosar(null))
 
   // nefinalizatele primele
@@ -105,7 +115,7 @@ export function CreareMail({ open, onClose, dosarInitial }: { open: boolean; onC
     setDosarId(id)
     const d = dosare.find((x) => x.id === id) ?? null
     // fără dosar: câmpuri goale de completat de mână (Lead și Stare rămân cu valorile obișnuite)
-    setC(() => ({ ...campuriDinDosar(d, agentie, leadObisnuit), ...(d ? {} : { stare: 'DEPLASABILA' }) }))
+    setC(campuriDinDosar(d, leadObisnuit))
     setStari(stariDinDosar(d, d ? cheiLocale(folder, d) : []))
   }
 
@@ -115,6 +125,12 @@ export function CreareMail({ open, onClose, dosarInitial }: { open: boolean; onC
   }, [open])
 
   const set = (k: keyof CampuriMail, v: string) => setC((x) => ({ ...x, [k]: v }))
+  // o parte a subiectului s-a schimbat → subiectul se refă după procedură
+  const setParte = <K extends keyof PartiSubiect>(k: K, v: PartiSubiect[K]) =>
+    setC((x) => {
+      const y = { ...x, [k]: v }
+      return { ...y, subiect: subiectMail(y) }
+    })
   // se poate completa și de mână, fără dosar (cererea utilizatorului, 04.11.2026)
   const text = textMail(c, stari)
   const html = htmlMail(c, stari)
@@ -129,14 +145,64 @@ export function CreareMail({ open, onClose, dosarInitial }: { open: boolean; onC
             <AlegeDosar dosare={lista} ales={dosarId} onAlege={alege} />
           </div>
 
-          <label>
-                <span className={ETICHETA}>Subiect</span>
-                <input value={c.subiect} onChange={(e) => set('subiect', e.target.value)} className={CAMP} />
+          <div>
+            <span className={ETICHETA}>
+              Tip dosar <span className="font-normal text-tx-3">— dacă nu ești sigur, sună înainte să trimiți</span>
+            </span>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+              {TIPURI_DOSAR.map((t) => (
+                <button
+                  key={t.cheie}
+                  type="button"
+                  aria-pressed={c.tip === t.cheie}
+                  onClick={() => setParte('tip', t.cheie)}
+                  className={cn(
+                    'h-10 rounded-lg border px-2 text-[13px] font-semibold transition-colors',
+                    c.tip === t.cheie ? 'border-primary bg-primary text-primary-foreground' : 'border-border-strong text-foreground hover:bg-surface-hover',
+                  )}
+                >
+                  {t.nume}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className={cn('grid gap-2.5', c.tip === 'casco_regres' ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3')}>
+            <label>
+              <span className={ETICHETA}>Nr. auto păgubit</span>
+              <input value={c.nrAuto} onChange={(e) => setParte('nrAuto', e.target.value.toLocaleUpperCase('ro-RO'))} className={CAMP} />
+            </label>
+            <label>
+              <span className={ETICHETA}>Nr. dosar (subiect)</span>
+              <input value={c.nrDosar} onChange={(e) => setParte('nrDosar', e.target.value.toLocaleUpperCase('ro-RO'))} className={CAMP} />
+            </label>
+            <label>
+              <span className={ETICHETA}>
+                {c.tip === 'rca' ? 'Asigurator vinovat' : c.tip === 'casco_regres' ? 'Asigurator casco' : 'Asigurator păgubit'}
+              </span>
+              <input list="mail-asiguratori" value={c.asigurator} onChange={(e) => setParte('asigurator', e.target.value)} className={CAMP} />
+            </label>
+            {c.tip === 'casco_regres' && (
+              <label>
+                <span className={ETICHETA}>RCA vinovat (regres)</span>
+                <input list="mail-asiguratori" value={c.regres} onChange={(e) => setParte('regres', e.target.value)} className={CAMP} />
               </label>
+            )}
+            <datalist id="mail-asiguratori">
+              {KNOWN_INSURERS.map((x) => (
+                <option key={x} value={x} />
+              ))}
+            </datalist>
+          </div>
+          <label>
+            <span className={ETICHETA}>
+              Subiect <span className="font-normal text-tx-3">— trebuie să fie identic cu nr. de referință din WMe</span>
+            </span>
+            <input value={c.subiect} onChange={(e) => set('subiect', e.target.value)} className={CAMP} />
+          </label>
               <div className="grid grid-cols-2 gap-2.5">
                 <label>
                   <span className={ETICHETA}>Dosar daună nr.</span>
-                  <input value={c.nrDosar} onChange={(e) => set('nrDosar', e.target.value)} className={CAMP} />
+                  <input value={c.nrDosarText} onChange={(e) => set('nrDosarText', e.target.value)} className={CAMP} />
                 </label>
                 <label>
                   <span className={ETICHETA}>Model mașină</span>
@@ -150,7 +216,7 @@ export function CreareMail({ open, onClose, dosarInitial }: { open: boolean; onC
                   <span className={ETICHETA}>Stare mașină</span>
                   <input value={c.stare} onChange={(e) => set('stare', e.target.value)} className={CAMP} />
                 </label>
-                <div>
+                <div className="col-span-2">
                   <span className={ETICHETA}>Lead</span>
                   {/* alegi din service-urile salvate (sau WALK IN), ori scrii altceva (06.11.2026) */}
                   <ServiceCombobox
@@ -167,21 +233,6 @@ export function CreareMail({ open, onClose, dosarInitial }: { open: boolean; onC
                     }}
                   />
                 </div>
-                <label>
-                  <span className={ETICHETA}>Agenție (în subiect)</span>
-                  <input
-                    value={agentie}
-                    onChange={(e) => {
-                      const v = e.target.value.toLocaleUpperCase('ro-RO')
-                      const vechi = agentie.trim()
-                      setAgentie(v)
-                      scrie(CHEIE_AGENTIE, v)
-                      // schimbă și finalul subiectului, dacă era cel generat
-                      setC((x) => ({ ...x, subiect: vechi && x.subiect.endsWith(' ' + vechi) ? x.subiect.slice(0, -vechi.length) + v.trim() : x.subiect }))
-                    }}
-                    className={CAMP}
-                  />
-                </label>
                 <label className="col-span-2">
                   <span className={ETICHETA}>Obs.</span>
                   <input value={c.obs} onChange={(e) => set('obs', e.target.value)} className={CAMP} />
