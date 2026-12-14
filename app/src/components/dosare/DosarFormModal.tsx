@@ -26,7 +26,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { KNOWN_INSURERS } from '@/lib/asiguratori'
-import { lipsuriReferinta, referintaDosar, tipDosar, tipDosarPropus } from '@/lib/referinta-wme'
+import { afisAuto, afisDosar, lipsuriReferinta, referintaDosar, tipDosar, tipDosarPropus } from '@/lib/referinta-wme'
 import { TipDosarAlegere } from './TipDosarAlegere'
 import { imagineMasina } from '@/lib/cars'
 import { suggestClasaFromModel, vehicleClasses } from '@/lib/clase-auto'
@@ -210,7 +210,7 @@ export function DosarFormModal({
         faraInchidereAfara
         className={cn(FEREASTRA_MARE, 'sm:max-w-[760px]')}
       >
-        <FereastraAntet titlu={dosar ? 'Editează dosar' : 'Dosar nou'} subtitlu={dosar ? [draft.nrAutoPagubit, draft.nrDosar].filter(Boolean).join(' · ') : undefined} onClose={cereInchidere} />
+        <FereastraAntet titlu={dosar ? 'Editează dosar' : 'Dosar nou'} subtitlu={dosar ? [afisAuto(draft.nrAutoPagubit), afisDosar(draft)].filter(Boolean).join(' · ') : undefined} onClose={cereInchidere} />
 
         <div className="flex flex-col gap-4 px-5 pb-5 pt-4">
         <PreluareDateSection draft={draft} onPatch={patch} />
@@ -565,9 +565,9 @@ export function DosarFormModal({
       <AlertDialog open={!!duplicat} onOpenChange={(o) => !o && setDuplicat(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Există deja dosarul {duplicat?.nrDosar}</AlertDialogTitle>
+            <AlertDialogTitle>Există deja dosarul {duplicat && afisDosar(duplicat)}</AlertDialogTitle>
             <AlertDialogDescription>
-              {[duplicat?.nrAutoPagubit, duplicat?.asigurator, duplicat && ETAPA_META[etapaDosar(duplicat)].label].filter(Boolean).join(' · ')}
+              {[duplicat && afisAuto(duplicat.nrAutoPagubit), duplicat?.asigurator, duplicat && ETAPA_META[etapaDosar(duplicat)].label].filter(Boolean).join(' · ')}
               {' — '}dacă îl salvezi și pe acesta, sumele din Rapoarte se pot dubla. Salvezi totuși?
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -1,3 +1,4 @@
+import { afisAuto, afisDosar } from '@/lib/referinta-wme'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Search } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -104,12 +105,12 @@ export function CautareRapida({ open, onClose, onAlegeDosar, comenzi }: { open: 
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-bold text-foreground">
-                    {d.nrAutoPagubit || '–'}
+                    {afisAuto(d.nrAutoPagubit) || '–'}
                     {d.nrAutoInlocuire && <span className="font-medium text-tx-3"> → </span>}
-                    {d.nrAutoInlocuire && <span className="text-tx-2">{d.nrAutoInlocuire}</span>}
+                    {d.nrAutoInlocuire && <span className="text-tx-2">{afisAuto(d.nrAutoInlocuire)}</span>}
                   </span>
                   <span className="block truncate text-[12.5px] text-tx-3">
-                    {[d.asigurator, d.nrDosar, d.nrRezervare, d.marcaModel].filter(Boolean).join(' · ')}
+                    {[d.asigurator, afisDosar(d), d.nrRezervare, d.marcaModel].filter(Boolean).join(' · ')}
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-semibold text-tx-2">

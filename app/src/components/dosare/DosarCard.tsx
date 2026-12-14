@@ -1,3 +1,4 @@
+import { afisAuto, afisDosar } from '@/lib/referinta-wme'
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { AlertTriangle, Bell, BellOff, Check, ChevronDown, ImageIcon, StickyNote } from 'lucide-react'
 import { imagineMasina, POZA_NECUNOSCUTA } from '@/lib/cars'
@@ -106,7 +107,7 @@ export function DosarCard({
     <div
       role="button"
       tabIndex={0}
-      aria-label={`Deschide dosarul ${dosar.nrAutoPagubit || dosar.nrDosar}`}
+      aria-label={`Deschide dosarul ${afisAuto(dosar.nrAutoPagubit) || afisDosar(dosar)}`}
       onClick={() => onDeschide(dosar.id)}
       onKeyDown={laTasta}
       className={cn(
@@ -146,11 +147,11 @@ export function DosarCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap text-[15px] font-extrabold tracking-[.01em] text-foreground">
-            <span className="truncate">{dosar.nrAutoPagubit || '–'}</span>
+            <span className="truncate">{afisAuto(dosar.nrAutoPagubit) || '–'}</span>
             {dosar.nrAutoInlocuire && (
               <>
                 <span className="shrink-0 font-medium text-tx-3" aria-label="înlocuită cu">→</span>
-                <span className="truncate text-tx-2">{dosar.nrAutoInlocuire}</span>
+                <span className="truncate text-tx-2">{afisAuto(dosar.nrAutoInlocuire)}</span>
               </>
             )}
           </div>
@@ -163,7 +164,7 @@ export function DosarCard({
       {/* 2 · Dosar: asigurator · nr. dosar · RBH, și etapa (meniul „Amintește-mi…”) */}
       <div data-tur="c-dosar" className="flex min-w-0 items-center gap-2">
         <div className="min-w-0 flex-1 truncate text-[12.5px] text-tx-2" title={dosar.updatedAt ? 'Actualizat ' + new Date(dosar.updatedAt).toLocaleString('ro-RO') : undefined}>
-          {[dosar.asigurator, dosar.nrDosar, dosar.nrRezervare].filter(Boolean).join(' · ') || '—'}
+          {[dosar.asigurator, afisDosar(dosar), dosar.nrRezervare].filter(Boolean).join(' · ') || '—'}
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

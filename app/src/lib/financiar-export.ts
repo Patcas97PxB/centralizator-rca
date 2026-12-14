@@ -1,3 +1,4 @@
+import { afisAuto, afisDosar } from './referinta-wme'
 import { todayStr } from './rca-calc'
 import { randFinanciar } from './financiar'
 import type { Dosar } from './types'
@@ -28,7 +29,7 @@ export function exportFinanciarCSV(dosare: Dosar[]) {
     if (r.alerte.some((a) => a.includes('ZILE DIFERITE'))) alerte.push('ZILE DIFERITE')
     if (!r.finalizat) alerte.push('NEFINALIZAT')
     csv += [
-      r.finalizat ? 'finalizat' : 'in curs', d.nrRezervare || '', d.nrDosar || '', d.service || '', d.nrAutoPagubit || '', d.asigurator || '', d.clasaAuto || '',
+      r.finalizat ? 'finalizat' : 'in curs', d.nrRezervare || '', afisDosar(d), d.service || '', afisAuto(d.nrAutoPagubit), d.asigurator || '', d.clasaAuto || '',
       r.valoare.toFixed(2), r.moneda, r.procent + '%', r.comision.toFixed(2), r.tarifAsteptat ? r.tarifAsteptat.total.toFixed(2) + ' ' + r.tarifAsteptat.moneda : '',
       d.zileContractFinal || '', r.zilePentruTarif || '', alerte.join(' + '),
     ].join(';') + '\n'
@@ -41,7 +42,7 @@ export function exportFinanciarXLSX(dosare: Dosar[]) {
   const rows = dosare.map((d) => {
     const r = randFinanciar(d)
     return [
-      r.finalizat ? 'finalizat' : 'in curs', d.nrRezervare, d.nrDosar, d.service, d.nrAutoPagubit, d.asigurator, d.clasaAuto,
+      r.finalizat ? 'finalizat' : 'in curs', d.nrRezervare, afisDosar(d), d.service, afisAuto(d.nrAutoPagubit), d.asigurator, d.clasaAuto,
       r.valoare, r.moneda, r.procent, r.comision, r.tarifAsteptat ? `${r.tarifAsteptat.total.toFixed(2)} ${r.tarifAsteptat.moneda}` : '',
       d.zileContractFinal, r.zilePentruTarif,
     ]

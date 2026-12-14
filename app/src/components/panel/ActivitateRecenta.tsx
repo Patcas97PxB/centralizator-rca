@@ -1,3 +1,4 @@
+import { afisAuto, afisDosar } from '@/lib/referinta-wme'
 import { Activity } from 'lucide-react'
 import { etapaDosar } from '@/lib/rca-calc'
 import { ETAPA_META, type Dosar } from '@/lib/types'
@@ -75,7 +76,7 @@ export function ActivitateRecenta({
                   <div className="min-w-0">
                     <div className="line-clamp-2 text-foreground">
                       {r.cine && <span className="font-bold">{prenume(r.cine)} </span>}
-                      {r.cine ? r.ce : 'Dosar actualizat'} · <span className="font-bold">{d.nrAutoPagubit || d.nrDosar || '—'}</span>
+                      {r.cine ? r.ce : 'Dosar actualizat'} · <span className="font-bold">{afisAuto(d.nrAutoPagubit) || afisDosar(d) || '—'}</span>
                     </div>
                     <div className="mt-px text-tx-3">{timpRelativ(r.la)}</div>
                   </div>

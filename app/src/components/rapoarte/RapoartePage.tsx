@@ -1,3 +1,4 @@
+import { afisAuto, afisDosar } from '@/lib/referinta-wme'
 import { Fragment, useMemo, useState } from 'react'
 import { Download, FileSpreadsheet, Search } from 'lucide-react'
 import { useDosareContext } from '@/contexts/DosareContext'
@@ -160,7 +161,7 @@ export function RapoartePage({ onAlegeDosar }: { onAlegeDosar?: (id: string) => 
                             {r.finalizat ? 'Finalizat' : 'În curs'}
                           </td>
                           <td className={TD}>{r.dosar.nrRezervare || '—'}</td>
-                          <td className="whitespace-nowrap px-3 py-[9px] font-bold text-foreground">{r.dosar.nrAutoPagubit || '—'}</td>
+                          <td className="whitespace-nowrap px-3 py-[9px] font-bold text-foreground">{afisAuto(r.dosar.nrAutoPagubit) || '—'}</td>
                           <td className={TD}>{r.dosar.asigurator || '—'}</td>
                           <td className={TD}>{r.dosar.clasaAuto || '—'}</td>
                           <td className="whitespace-nowrap px-3 py-[9px] text-right tabular-nums text-foreground">{formatSuma(r.valoare, r.moneda)}</td>
@@ -175,7 +176,7 @@ export function RapoartePage({ onAlegeDosar }: { onAlegeDosar?: (id: string) => 
                             />
                           </td>
                           <td className="whitespace-nowrap px-3 py-[9px] text-right font-bold tabular-nums text-st-green">{formatSuma(r.comision, r.moneda)}</td>
-                          <td className={TD}>{r.dosar.nrDosar}</td>
+                          <td className={TD}>{afisDosar(r.dosar)}</td>
                           {(() => {
                             const st = stariLaptop.get(r.dosar.id)
                             const peLaptop = !r.areContract && cheiLocale(folder, r.dosar).includes('contract')

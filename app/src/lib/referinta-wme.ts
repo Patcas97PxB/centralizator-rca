@@ -145,3 +145,11 @@ export function citesteReferinta(text: string): (Omit<PartiReferinta, 'nrAuto'> 
   const tip: TipDosar = cuv === 'RCA' ? 'rca' : cuv.startsWith('CASCO') ? 'casco' : 'dd'
   return { tip, nrAuto: m[1].replace(/[\s-]/g, '').toUpperCase(), nrDosar: m[3].toUpperCase(), asigurator: m[4] ?? '', regres: '' }
 }
+
+// ── Afișare peste tot în formatul referinței (cererea utilizatorului, 14.12.2026: „peste tot la fel”) ──────────
+// În dosar numerele rămân salvate cum sunt (nr. auto fără spații, nr. dosar întreg — trebuie pentru comparații,
+// contract, Document intrare/ieșire); pe ecran și în exporturi apar ca în WMe.
+/** Nr. auto de afișat: „BH19SNI” → „BH 19 SNI”. */
+export const afisAuto = (nr?: string | null) => nrAutoReferinta(nr)
+/** Nr. dosar de afișat, tăiat după procedură: „RA23/BH/26/33243085” → „33243085”. */
+export const afisDosar = (d: Pick<Dosar, 'nrDosar' | 'asigurator'>) => nrDosarReferinta(d.nrDosar, d.asigurator)

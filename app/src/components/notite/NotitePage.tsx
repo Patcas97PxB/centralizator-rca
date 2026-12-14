@@ -1,3 +1,4 @@
+import { afisAuto, afisDosar } from '@/lib/referinta-wme'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Bell, Check, Link2, Loader2, Pencil, Search, Trash2, X } from 'lucide-react'
 import { useDosareContext } from '@/contexts/DosareContext'
@@ -84,7 +85,7 @@ export function DosareLegate({ dosare, onAlege, adaugate }: { dosare: Dosar[]; o
           ) : (
             <Link2 className="size-3.5 text-accent-tx" aria-hidden="true" />
           )}
-          {d.nrAutoPagubit || d.nrDosar || '–'}
+          {afisAuto(d.nrAutoPagubit) || afisDosar(d) || '–'}
           {d.asigurator && <span className="font-medium text-tx-3">· {d.asigurator}</span>}
         </button>
       ))}
@@ -217,7 +218,7 @@ export function NotitaNoua() {
         if (zi && alese.length === 1) Object.assign(patch, { amintesteMi: true, amintesteLa: zi, amintesteNota: rezumat(text) })
         await salveazaRapid(majuscule({ ...d, ...patch }))
       }
-      setMesaj(alese.length ? `Adăugată la observațiile: ${alese.map((d) => d.nrAutoPagubit || d.nrDosar).join(', ')}` : 'Notiță salvată.')
+      setMesaj(alese.length ? `Adăugată la observațiile: ${alese.map((d) => afisAuto(d.nrAutoPagubit) || afisDosar(d)).join(', ')}` : 'Notiță salvată.')
       setText('')
       setZi('')
       setComutate(new Set())
@@ -322,9 +323,9 @@ export function NotitaNoua() {
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-bold text-foreground">
-                    {v.dosar.nrAutoPagubit || '–'}
+                    {afisAuto(v.dosar.nrAutoPagubit) || '–'}
                     {v.dosar.nrAutoInlocuire && <span className="font-medium text-tx-3"> → </span>}
-                    {v.dosar.nrAutoInlocuire && <span className="text-tx-2">{v.dosar.nrAutoInlocuire}</span>}
+                    {v.dosar.nrAutoInlocuire && <span className="text-tx-2">{afisAuto(v.dosar.nrAutoInlocuire)}</span>}
                   </span>
                   <span className="block truncate text-[12px] text-tx-3">
                     {[v.dosar.asigurator, v.dosar.marcaModel, v.dosar.numeClient].filter(Boolean).join(' · ')}
@@ -369,7 +370,7 @@ export function NotitaNoua() {
                 )}
               >
                 {on ? <Check className="size-3.5 text-accent-tx" aria-hidden="true" /> : <Link2 className="size-3.5 text-tx-3" aria-hidden="true" />}
-                {d.nrAutoPagubit || d.nrDosar || '–'}
+                {afisAuto(d.nrAutoPagubit) || afisDosar(d) || '–'}
                 {d.asigurator && <span className="font-medium text-tx-3">· {d.asigurator}</span>}
               </button>
             )
@@ -378,7 +379,7 @@ export function NotitaNoua() {
       )}
       <AlegeZi zi={zi} onZi={setZi} />
       {zi && alese.length === 1 && (
-        <p className="-mt-1 text-[12px] text-tx-3">Apare și în clopoțel la {alese[0].nrAutoPagubit || 'dosar'}, {textCand(zi)}.</p>
+        <p className="-mt-1 text-[12px] text-tx-3">Apare și în clopoțel la {afisAuto(alese[0].nrAutoPagubit) || 'dosar'}, {textCand(zi)}.</p>
       )}
       <div className="flex items-center justify-between gap-3">
         <span className={cn('text-[12.5px]', eroare ? 'text-st-red-tx' : 'text-st-green-tx')}>{eroare || mesaj}</span>

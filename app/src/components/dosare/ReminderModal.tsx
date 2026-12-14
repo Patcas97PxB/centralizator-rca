@@ -1,3 +1,4 @@
+import { afisAuto, afisDosar } from '@/lib/referinta-wme'
 import { useEffect, useState } from 'react'
 import { Bell, BellOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -57,7 +58,7 @@ export function ReminderModal({
             Amintește-mi
           </DialogTitle>
           <DialogDescription>
-            {dosar.nrAutoPagubit || dosar.nrDosar} — din ziua aleasă apare primul în clopoțel. Îl găsești oricând la „Ale mele”.
+            {afisAuto(dosar.nrAutoPagubit) || afisDosar(dosar)} — din ziua aleasă apare primul în clopoțel. Îl găsești oricând la „Ale mele”.
           </DialogDescription>
         </DialogHeader>
         <form

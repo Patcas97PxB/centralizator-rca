@@ -1,3 +1,4 @@
+import { afisAuto, afisDosar } from './referinta-wme'
 import { calculRCA, etapaDosar, fmtDate, zileRamase } from './rca-calc'
 import { ETAPA_META, type Dosar } from './types'
 
@@ -22,7 +23,7 @@ export function exportDosareXlsx(dosare: Dosar[]) {
     const rca = calculRCA(d)
     const ramase = zileRamase(rca.dataPreluare)
     return [
-      d.nrDosar, d.nrAutoPagubit, d.marcaModel, d.asigurator, d.nrRezervare,
+      afisDosar(d), afisAuto(d.nrAutoPagubit), d.marcaModel, d.asigurator, d.nrRezervare,
       ETAPA_META[etapaDosar(d)].label, fmtDate(d.start), fmtDate(d.end),
       ramase ?? '', d.telClient, d.service, d.telService,
     ]

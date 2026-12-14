@@ -1,3 +1,4 @@
+import { afisAuto, afisDosar } from '@/lib/referinta-wme'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { History, RotateCcw } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -70,7 +71,7 @@ export function RecuperareModal({ open, onClose }: { open: boolean; onClose: () 
     setMesaj('')
     try {
       await salveazaDosar(i.dosar, true)
-      setMesaj(`Dosarul ${i.dosar.nrDosar || i.dosarId} a fost restaurat.`)
+      setMesaj(`Dosarul ${afisDosar(i.dosar) || i.dosarId} a fost restaurat.`)
       await incarca()
     } catch (e) {
       setEroare('Nu s-a putut restaura: ' + (e instanceof Error ? e.message : 'eroare'))
@@ -120,7 +121,7 @@ export function RecuperareModal({ open, onClose }: { open: boolean; onClose: () 
               <li key={i.id} className="flex items-center gap-3 rounded-xl border border-border bg-card/60 px-3 py-2.5">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold">
-                    {i.dosar.nrDosar || '(fără nr. dosar)'} · {i.dosar.nrAutoPagubit || '—'}
+                    {afisDosar(i.dosar) || '(fără nr. dosar)'} · {afisAuto(i.dosar.nrAutoPagubit) || '—'}
                   </div>
                   <div className="truncate text-xs text-muted-foreground">
                     {[i.dosar.asigurator, i.dosar.marcaModel].filter(Boolean).join(' · ') || '—'} · {ro.format(new Date(i.creat))}

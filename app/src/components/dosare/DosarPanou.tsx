@@ -19,7 +19,7 @@ import { AdaugaDevizPanou } from './AdaugaDevizPanou'
 import { TipDosarAlegere } from './TipDosarAlegere'
 import { Lista } from '@/components/ui/lista'
 import { KNOWN_INSURERS } from '@/lib/asiguratori'
-import { lipsuriReferinta, referintaDosar, rolAsigurator, tipDosar, tipDosarPropus } from '@/lib/referinta-wme'
+import { afisAuto, afisDosar, lipsuriReferinta, referintaDosar, rolAsigurator, tipDosar, tipDosarPropus } from '@/lib/referinta-wme'
 
 const ETAPE: Etapa[] = ['rezervat', 'la_client', 'de_trimis', 'finalizat']
 
@@ -176,11 +176,11 @@ export function DosarPanou({
           </div>
           <div className="min-w-0 flex-1">
             <SheetTitle className="flex min-w-0 items-baseline gap-1.5 text-[16px] font-extrabold text-foreground">
-              <span className="truncate">{dosar.nrAutoPagubit || '–'}</span>
+              <span className="truncate">{afisAuto(dosar.nrAutoPagubit) || '–'}</span>
               {dosar.nrAutoInlocuire && (
                 <>
                   <span className="font-medium text-tx-3">→</span>
-                  <span className="truncate text-tx-2">{dosar.nrAutoInlocuire}</span>
+                  <span className="truncate text-tx-2">{afisAuto(dosar.nrAutoInlocuire)}</span>
                 </>
               )}
             </SheetTitle>
@@ -303,7 +303,7 @@ export function DosarPanou({
             <ReferintaWme dosar={dosar} />
             <dl>
               <Rand eticheta={rolAsigurator(tipDosar(dosar))} valoare={dosar.asigurator} />
-              <Rand eticheta="Nr. dosar" valoare={dosar.nrDosar} />
+              <Rand eticheta="Nr. dosar" valoare={afisDosar(dosar)} />
               <Rand eticheta="Rezervare" valoare={dosar.nrRezervare} />
               <Rand eticheta="Clasă auto" valoare={dosar.clasaAuto} />
             </dl>

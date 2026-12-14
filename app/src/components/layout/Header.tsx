@@ -1,3 +1,4 @@
+import { afisAuto, afisDosar } from '@/lib/referinta-wme'
 import { useEffect, useRef, useState } from 'react'
 import { Bell, Check, ChevronDown, GraduationCap, Laptop, LogOut, Plus, Search } from 'lucide-react'
 import { pornesteTur, useStareTur } from '@/lib/tur'
@@ -231,7 +232,7 @@ export function Header({
                           <span className="size-2 shrink-0 rounded-full" style={{ background: culoare }} />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-[13px] font-bold text-foreground">
-                              {dosar.nrAutoPagubit || dosar.nrDosar || '—'}
+                              {afisAuto(dosar.nrAutoPagubit) || afisDosar(dosar) || '—'}
                               {dosar.marcaModel && <span className="font-medium text-tx-3"> · {dosar.marcaModel}</span>}
                             </span>
                             <span className="block truncate text-[12px] text-tx-3">{detaliu}</span>
@@ -272,7 +273,7 @@ export function Header({
                         <span className="size-2 shrink-0 rounded-full" style={{ background: culoare }} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[13px] font-bold text-foreground">
-                            {dosar.nrAutoPagubit || dosar.nrDosar || '—'}
+                            {afisAuto(dosar.nrAutoPagubit) || afisDosar(dosar) || '—'}
                             {dosar.marcaModel && <span className="font-medium text-tx-3"> · {dosar.marcaModel}</span>}
                           </span>
                           <span className="block truncate text-[12px] text-tx-3">

@@ -1,3 +1,4 @@
+import { afisAuto, afisDosar } from '@/lib/referinta-wme'
 import { useEffect, useMemo, useState } from 'react'
 import { Check, Minus, Search } from 'lucide-react'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -121,7 +122,7 @@ export function DocumenteLipsa({ open, onClose, onAlegeDosar }: { open: boolean;
     salveazaDosar(next).catch((e) =>
       setEroare(
         e instanceof ConflictSalvare
-          ? `Dosarul ${d.nrAutoPagubit || d.nrDosar} a fost modificat de altcineva între timp — închide fereastra, redeschide-o și refă bifa.`
+          ? `Dosarul ${afisAuto(d.nrAutoPagubit) || afisDosar(d)} a fost modificat de altcineva între timp — închide fereastra, redeschide-o și refă bifa.`
           : 'Nu s-a putut salva: ' + (e instanceof Error ? e.message : 'eroare necunoscută'),
       ),
     )
@@ -219,7 +220,7 @@ export function DocumenteLipsa({ open, onClose, onAlegeDosar }: { open: boolean;
                             className="block text-left"
                           >
                             <span className="flex items-center gap-2">
-                              <b className="text-[13.5px] text-foreground hover:underline">{d.nrAutoPagubit || '—'}</b>
+                              <b className="text-[13.5px] text-foreground hover:underline">{afisAuto(d.nrAutoPagubit) || '—'}</b>
                               <span
                                 className="rounded-full px-1.5 py-px text-[10px] font-bold"
                                 style={{ color: etapa.color, background: hex(etapa.color, '24') }}
@@ -228,7 +229,7 @@ export function DocumenteLipsa({ open, onClose, onAlegeDosar }: { open: boolean;
                               </span>
                             </span>
                             <span className="block max-w-[220px] truncate text-[11.5px] text-tx-3">
-                              {[d.asigurator, d.nrDosar].filter(Boolean).join(' · ') || 'fără nr. dosar'}
+                              {[d.asigurator, afisDosar(d)].filter(Boolean).join(' · ') || 'fără nr. dosar'}
                             </span>
                           </button>
                         </td>
@@ -241,7 +242,7 @@ export function DocumenteLipsa({ open, onClose, onAlegeDosar }: { open: boolean;
                                 disabled={s === 'fisier'}
                                 onClick={() => schimba(d, k, s)}
                                 title={`${docLabelText(k)}: ${TEXT[s]}${s === 'fisier' ? '' : ' — click pentru a schimba'}`}
-                                aria-label={`${d.nrAutoPagubit} ${docLabelText(k)}: ${TEXT[s]}`}
+                                aria-label={`${afisAuto(d.nrAutoPagubit)} ${docLabelText(k)}: ${TEXT[s]}`}
                                 className="inline-flex size-9 items-center justify-center rounded-lg transition-colors enabled:hover:bg-surface-hover disabled:cursor-default"
                               >
                                 <Casuta stare={s} />

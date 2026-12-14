@@ -1,3 +1,4 @@
+import { afisAuto, afisDosar } from '@/lib/referinta-wme'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, ChevronDown, Search, X } from 'lucide-react'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -42,7 +43,7 @@ export function AlegeDosar({ dosare, ales, onAlege }: { dosare: Dosar[]; ales: s
   const d = dosare.find((x) => x.id === ales)
   const lista = q.trim() ? dosare.filter((x) => corespundeCautarii(x, q.trim())) : dosare
   const eticheta = (x: Dosar) =>
-    [x.asigurator, x.clasaAuto && `clasa ${x.clasaAuto}`, x.status === 'finalizat' && 'finalizat'].filter(Boolean).join(' · ')
+    [x.asigurator, afisDosar(x), x.clasaAuto && `clasa ${x.clasaAuto}`, x.status === 'finalizat' && 'finalizat'].filter(Boolean).join(' · ')
 
   function alege(x: Dosar) {
     onAlege(x.id)
@@ -57,7 +58,7 @@ export function AlegeDosar({ dosare, ales, onAlege }: { dosare: Dosar[]; ales: s
         <input
           role="combobox"
           aria-expanded={deschis}
-          value={deschis ? q : d ? `${d.nrAutoPagubit} · ${eticheta(d)}` : ''}
+          value={deschis ? q : d ? `${afisAuto(d.nrAutoPagubit)} · ${eticheta(d)}` : ''}
           placeholder="Caută nr. auto, RBH…"
           onFocus={() => {
             setDeschis(true)
@@ -109,7 +110,7 @@ export function AlegeDosar({ dosare, ales, onAlege }: { dosare: Dosar[]; ales: s
               onClick={() => alege(x)}
               className={cn('flex w-full items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-left', k === activ && 'bg-surface-hover')}
             >
-              <span className="shrink-0 text-[13.5px] font-bold text-foreground">{x.nrAutoPagubit || '–'}</span>
+              <span className="shrink-0 text-[13.5px] font-bold text-foreground">{afisAuto(x.nrAutoPagubit) || '–'}</span>
               <span className="min-w-0 truncate text-[12.5px] text-tx-3">{eticheta(x)}</span>
               {x.id === ales && <CheckCircle2 className="ml-auto size-3.5 shrink-0 self-center text-accent-tx" aria-hidden="true" />}
             </button>
