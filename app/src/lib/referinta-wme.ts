@@ -55,7 +55,8 @@ export function acelasiNrReferinta(a?: string | null, b?: string | null): boolea
 }
 
 /** Tipul propus din nr. de dosar (RCA dacă nu se vede altceva — decontarea directă nu se poate ghici). */
-export function tipDosarPropus(d: Pick<Dosar, 'nrDosar' | 'asigurator'> | null): TipDosar {
+export function tipDosarPropus(d: (Pick<Dosar, 'nrDosar' | 'asigurator'> & { tipPropus?: TipDosar }) | null): TipDosar {
+  if (d?.tipPropus) return d.tipPropus
   const nr = MARE(d?.nrDosar).replace(/\s+/g, '')
   const a = (d?.asigurator ?? '').toLowerCase()
   if (/groupama/.test(a) && /^K/.test(nr)) return 'casco'

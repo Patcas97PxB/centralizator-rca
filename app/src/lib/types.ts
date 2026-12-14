@@ -80,6 +80,8 @@ export interface Dosar {
   proprietarPagubit?: string
   /** Tipul dosarului pentru autoînlocuire (procedura din 14.12.2026). Lipsă = neconfirmat (se propune din nr. dosar). */
   tipDosar?: TipDosar
+  /** Tipul propus din nr. dosar întreg, ținut înainte ca numărul să fie tăiat după procedură (ex. Omniasig „CA/…” = Casco). */
+  tipPropus?: TipDosar
   /** Doar la „Casco cu regres”: asiguratorul RCA al vinovatului. */
   asiguratorRegres?: string
   /** Din contractul final: data reală a plecării clientului cu mașina / a predării ei înapoi (YYYY-MM-DD). */

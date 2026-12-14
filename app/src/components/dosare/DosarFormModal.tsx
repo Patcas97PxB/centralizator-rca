@@ -122,7 +122,12 @@ export function DosarFormModal({
     const extra: Partial<Dosar> = 'zileDeviz' in p ? { endManual: false } : 'end' in p ? { endManual: !!p.end } : {}
     if ('zileDeviz' in p) setEndAuto(true)
     else if ('end' in p) setEndAuto(!p.end)
-    setDraft((d) => ({ ...d, ...majuscule(p), ...extra }))
+    setDraft((d) => {
+      const n = { ...d, ...majuscule(p), ...extra }
+      // nr. dosar din PRELUARE DATE direct în formatul referinței WMe („MM/20260256502-R/1” → „20260256502-R”)
+      if ('nrDosar' in p || 'asigurator' in p) return formatCanonic(n)
+      return n
+    })
   }
 
   // Clasa se sugereaza din marca/model chiar in timp ce scrii; o clasa aleasa de mana nu se mai schimba.
@@ -220,7 +225,7 @@ export function DosarFormModal({
           <Sectiune>Dosar</Sectiune>
           <div className="space-y-1.5">
             <Label htmlFor="fNrDosar">Nr. dosar *</Label>
-            <Input id="fNrDosar" aria-invalid={gresit('fNrDosar')} value={draft.nrDosar} onChange={(e) => set('nrDosar', e.target.value)} />
+            <Input id="fNrDosar" aria-invalid={gresit('fNrDosar')} value={draft.nrDosar} onChange={(e) => set('nrDosar', e.target.value)} onBlur={() => setDraft((d) => formatCanonic(d))} />
             {mesajSub('fNrDosar')}
           </div>
           <div className="space-y-1.5">
@@ -240,12 +245,12 @@ export function DosarFormModal({
             {mesajSub('fAsigurator')}
           </div>
           <div className="space-y-1.5 sm:col-span-2" data-tur="f-tip">
-            <Label>
-              Tip dosar{' '}
-              <span className="font-normal text-muted-foreground">
-                {draft.tipDosar ? '' : '— propus după nr. dosar, apasă ca să confirmi; dacă nu ești sigur, sună înainte să trimiți la autoînlocuire'}
-              </span>
-            </Label>
+            <Label>Tip dosar</Label>
+            {!draft.tipDosar && (
+              <p className="text-[12.5px] text-muted-foreground">
+                Propus după nr. dosar — apasă tipul corect ca să confirmi. Dacă nu ești sigur, sună înainte să trimiți la autoînlocuire.
+              </p>
+            )}
             <TipDosarAlegere ales={draft.tipDosar} propus={tipDosarPropus(draft)} onAlege={(t) => set('tipDosar', t)} />
             {tipDosar(draft) === 'casco_regres' && (
               <div className="grid gap-x-4 gap-y-1.5 pt-1 sm:grid-cols-2">

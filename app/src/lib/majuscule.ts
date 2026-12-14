@@ -1,4 +1,5 @@
 import type { Dosar } from './types'
+import { nrDosarReferinta, tipDosarPropus } from './referinta-wme'
 
 // Tot ce se scrie in dosar (de mana sau din PRELUARE DATE / contract) se salveaza cu MAJUSCULE.
 // Exceptii: campurile alese din liste (asigurator, status, vehicul, clasa, service) — trebuie sa ramana
@@ -30,6 +31,16 @@ export function formatCanonic<T extends Partial<Dosar>>(d: T): T {
   if (typeof out.nrAutoPagubit === 'string') out.nrAutoPagubit = formatNrAuto(out.nrAutoPagubit)
   if (typeof out.nrAutoInlocuire === 'string') out.nrAutoInlocuire = formatNrAuto(out.nrAutoInlocuire)
   if (typeof out.nrRezervare === 'string') out.nrRezervare = formatRbh(out.nrRezervare)
+  // nr. dosar în formatul procedurii autoînlocuire / referinței WMe (14.12.2026): „RA23/BH/26/33243085” → „33243085”,
+  // „MM/20260256502-R/1” → „20260256502-R”, „HDR 121926” → „HDR121926” (referinta-wme.ts)
+  if (typeof out.nrDosar === 'string') {
+    // indiciul de tip din numărul întreg (Omniasig „CA/…”) se păstrează înainte de tăiere
+    if (!out.tipPropus) {
+      const t = tipDosarPropus({ nrDosar: out.nrDosar, asigurator: out.asigurator ?? '' })
+      if (t !== 'rca') out.tipPropus = t
+    }
+    out.nrDosar = nrDosarReferinta(out.nrDosar, out.asigurator)
+  }
   // dosarele vechi aveau „Dacia Duster” lângă „DACIA DUSTER” — aceeași formă peste tot
   if (typeof out.marcaModel === 'string') out.marcaModel = out.marcaModel.toUpperCase()
   if (typeof out.marcaModelInlocuire === 'string') out.marcaModelInlocuire = out.marcaModelInlocuire.toUpperCase()

@@ -18,7 +18,7 @@ export interface IntrareJurnal {
 const MAX_JURNAL = 15
 
 // câmpuri care nu înseamnă o acțiune a cuiva
-const IGNORATE = new Set(['updatedAt', 'laptopuri', 'jurnal', 'clientCititV', 'categoriiFolder', 'endManual', 'contractIncarcatDe'])
+const IGNORATE = new Set(['updatedAt', 'laptopuri', 'jurnal', 'clientCititV', 'categoriiFolder', 'endManual', 'contractIncarcatDe', 'tipPropus'])
 
 const ETICHETE: Record<string, string> = {
   nrDosar: 'nr. dosar',
