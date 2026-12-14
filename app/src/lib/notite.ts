@@ -1,3 +1,4 @@
+import { nrDosarReferinta } from './referinta-wme'
 import { useEffect, useSyncExternalStore } from 'react'
 import { supabase } from './supabase'
 import { ESTE_DEMO, UTILIZATOR_DEMO, demoNotite, demoSalveazaNotite } from './demo'
@@ -156,6 +157,9 @@ export function dosareDinText(text: string, dosare: Dosar[]): Dosar[] {
     if (d.status !== 'finalizat' && i.length >= 5 && compact.includes(i)) return true
     const n = normAuto(d.nrDosar || '')
     if (n.length >= 6 && compact.includes(n)) return true
+    // nr. dosar scris tăiat, ca în referința WMe („33243085” pentru „RA23/BH/26/33243085”)
+    const t = normAuto(nrDosarReferinta(d.nrDosar, d.asigurator))
+    if (t.length >= 6 && compact.includes(t)) return true
     const r = (d.nrRezervare || '').replace(/\D/g, '')
     return r.length >= 4 && numere.has(r)
   })

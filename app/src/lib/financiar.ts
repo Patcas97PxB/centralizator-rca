@@ -1,3 +1,4 @@
+import { referintaDosar } from './referinta-wme'
 // Portat din renderFinanciar()/financiarDosareFiltrate() (index.html) — comisionul si
 // alertele de tarif/zile raman identice, doar despartite in date (aici) vs. randare (UI).
 import { calculRCA } from './rca-calc'
@@ -57,7 +58,7 @@ function corespundeCautarii(d: Dosar, search: string): boolean {
     .filter(Boolean)
     .flatMap((n) => [n.toFixed(2), formatSuma(n, moneda), String(Math.round(n))])
   const hay = [d.nrDosar, d.nrRezervare, d.nrAutoPagubit, d.nrAutoInlocuire, d.asigurator, d.service, d.clasaAuto,
-    d.marcaModel, d.marcaModelInlocuire, d.valoareContract, d.valoareContractCuTVA, ...sume]
+    d.marcaModel, d.marcaModelInlocuire, d.valoareContract, d.valoareContractCuTVA, ...sume, referintaDosar(d)]
     .join(' ')
     .toLowerCase()
   return hay.includes(s) || fara(hay).includes(fara(s))

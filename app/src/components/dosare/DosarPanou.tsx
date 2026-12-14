@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Bell, BellOff, Check, Coins, FileText, FolderOpen, ImageIcon, Mail, Pencil, Undo2, X } from 'lucide-react'
+import { AlertTriangle, Bell, BellOff, Check, Coins, Copy, FileText, FolderOpen, ImageIcon, Mail, Pencil, Undo2, X } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { imagineMasina, POZA_NECUNOSCUTA } from '@/lib/cars'
 import { cheiLocale, prenume, undeEDocumentul, useFolderLocal } from '@/lib/folder-local'
@@ -16,6 +16,10 @@ import { VerificareTarif } from '@/components/unelte/VerificareTarif'
 import { CreareMail } from '@/components/unelte/CreareMail'
 import { majuscule } from '@/lib/majuscule'
 import { AdaugaDevizPanou } from './AdaugaDevizPanou'
+import { TipDosarAlegere } from './TipDosarAlegere'
+import { Lista } from '@/components/ui/lista'
+import { KNOWN_INSURERS } from '@/lib/asiguratori'
+import { lipsuriReferinta, referintaDosar, rolAsigurator, tipDosar, tipDosarPropus } from '@/lib/referinta-wme'
 
 const ETAPE: Etapa[] = ['rezervat', 'la_client', 'de_trimis', 'finalizat']
 
@@ -33,6 +37,42 @@ function Rand({ eticheta, valoare }: { eticheta: string; valoare?: string }) {
     <div className="grid grid-cols-[130px_minmax(0,1fr)] gap-3 py-1 text-[13.5px]">
       <dt className="text-tx-3">{eticheta}</dt>
       <dd className="min-w-0 break-words font-semibold text-foreground">{valoare || '—'}</dd>
+    </div>
+  )
+}
+
+/** Referința WMe (= subiectul mailului către autoînlocuire), cu copiere. */
+function ReferintaWme({ dosar }: { dosar: Dosar }) {
+  const [copiat, setCopiat] = useState(false)
+  const ref = referintaDosar(dosar)
+  if (!ref) return null
+  const lipsa = lipsuriReferinta(dosar)
+  return (
+    <div className="mb-2 rounded-lg border border-border bg-surface-2 px-3 py-2">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-[12px] text-tx-3">Referință WMe / subiect autoînlocuire</p>
+          <p className="break-words text-[13.5px] font-semibold text-foreground">{ref}</p>
+          {lipsa.length > 0 && <p className="text-[12px] text-st-amber-tx">Lipsește: {lipsa.join(', ')}</p>}
+        </div>
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(ref)
+              setCopiat(true)
+              setTimeout(() => setCopiat(false), 1600)
+            } catch {
+              /* fără clipboard */
+            }
+          }}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border-strong px-2.5 text-[12.5px] font-semibold text-foreground hover:bg-surface-hover"
+          aria-label="Copiază referința"
+        >
+          {copiat ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+          {copiat ? 'Copiat' : 'Copiază'}
+        </button>
+      </div>
     </div>
   )
 }
@@ -242,9 +282,27 @@ export function DosarPanou({
             </dl>
           </Sectiune>
 
-          <Sectiune titlu="Dosar">
+          <Sectiune titlu="Dosar" tur="p-dosar">
+            <div className="mb-3 space-y-1.5">
+              <p className="text-[12.5px] text-tx-3">
+                Tip dosar{!dosar.tipDosar && <span className="text-st-amber-tx"> · neconfirmat — apasă tipul corect</span>}
+              </p>
+              <TipDosarAlegere mic ales={dosar.tipDosar} propus={tipDosarPropus(dosar)} onAlege={(t) => onPatch(dosar.id, { tipDosar: t })} />
+              {tipDosar(dosar) === 'casco_regres' && (
+                <p className="pt-1 text-[12.5px] text-tx-3">Asigurator RCA vinovat (regres)</p>
+              )}
+              {tipDosar(dosar) === 'casco_regres' && (
+                <Lista
+                  value={dosar.asiguratorRegres ?? ''}
+                  onChange={(v) => onPatch(dosar.id, { tipDosar: 'casco_regres', asiguratorRegres: v })}
+                  optiuni={[...KNOWN_INSURERS]}
+                  aria-label="Asigurator RCA vinovat (regres)"
+                />
+              )}
+            </div>
+            <ReferintaWme dosar={dosar} />
             <dl>
-              <Rand eticheta="Asigurator" valoare={dosar.asigurator} />
+              <Rand eticheta={rolAsigurator(tipDosar(dosar))} valoare={dosar.asigurator} />
               <Rand eticheta="Nr. dosar" valoare={dosar.nrDosar} />
               <Rand eticheta="Rezervare" valoare={dosar.nrRezervare} />
               <Rand eticheta="Clasă auto" valoare={dosar.clasaAuto} />

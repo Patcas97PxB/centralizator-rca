@@ -1,3 +1,4 @@
+import { numeTip } from './referinta-wme'
 import { acelasiDosar, aproapeLaFel, detectContractGresit, normPlate, parseContractFinalText, VERSIUNE_CLIENT } from '@/lib/contract-final'
 import { mesajEroareOCR, ocrImageToText, pdfLibDisponibil, pdfToImageBlobs, readPdfText } from '@/lib/pdf-ocr'
 import { monedaDosar } from '@/lib/financiar'
@@ -100,6 +101,17 @@ export async function citesteContractFinal(
       else if (!acelasiDosar(dosar.nrDosar, ex.nrDosar, ocr)) {
         gasite.push(`⚠️ nr. dosar pe contract ("${ex.nrDosar}") diferă de cel de pe dosar ("${dosar.nrDosar}")`)
       }
+    }
+
+    // Tipul dosarului din Referința contractului (formatul procedurii autoînlocuire) — confirmat din WMe.
+    if (ex.tipDosar) {
+      if (!dosar.tipDosar) {
+        patch.tipDosar = ex.tipDosar
+        gasite.push('tip dosar: ' + numeTip(ex.tipDosar))
+      } else if (dosar.tipDosar !== ex.tipDosar) {
+        gasite.push(`⚠️ tipul dosarului pe contract („${numeTip(ex.tipDosar)}”) diferă de cel din dosar („${numeTip(dosar.tipDosar)}”)`)
+      }
+      if (ex.asiguratorRegres && !dosar.asiguratorRegres) patch.asiguratorRegres = ex.asiguratorRegres
     }
 
     return {

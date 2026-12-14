@@ -28,6 +28,8 @@ const ETICHETE: Record<string, string> = {
   nrAutoInlocuire: 'mașina de înlocuire',
   marcaModelInlocuire: 'mașina de înlocuire',
   asigurator: 'asiguratorul',
+  tipDosar: 'tipul dosarului',
+  asiguratorRegres: 'asiguratorul de regres',
   clasaAuto: 'clasa',
   vehicul: 'starea mașinii',
   service: 'service-ul',

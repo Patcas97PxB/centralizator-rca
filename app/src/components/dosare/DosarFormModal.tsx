@@ -26,6 +26,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { KNOWN_INSURERS } from '@/lib/asiguratori'
+import { lipsuriReferinta, referintaDosar, tipDosar, tipDosarPropus } from '@/lib/referinta-wme'
+import { TipDosarAlegere } from './TipDosarAlegere'
 import { imagineMasina } from '@/lib/cars'
 import { suggestClasaFromModel, vehicleClasses } from '@/lib/clase-auto'
 import { fmtDate, calculRCA, etapaDosar, todayStr } from '@/lib/rca-calc'
@@ -236,6 +238,40 @@ export function DosarFormModal({
               </SelectContent>
             </Select>
             {mesajSub('fAsigurator')}
+          </div>
+          <div className="space-y-1.5 sm:col-span-2" data-tur="f-tip">
+            <Label>
+              Tip dosar{' '}
+              <span className="font-normal text-muted-foreground">
+                {draft.tipDosar ? '' : '— propus după nr. dosar, apasă ca să confirmi; dacă nu ești sigur, sună înainte să trimiți la autoînlocuire'}
+              </span>
+            </Label>
+            <TipDosarAlegere ales={draft.tipDosar} propus={tipDosarPropus(draft)} onAlege={(t) => set('tipDosar', t)} />
+            {tipDosar(draft) === 'casco_regres' && (
+              <div className="grid gap-x-4 gap-y-1.5 pt-1 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="fRegres">Asigurator RCA vinovat (regres)</Label>
+                  <Select value={draft.asiguratorRegres || ''} onValueChange={(v) => set('asiguratorRegres', v)}>
+                    <SelectTrigger id="fRegres" className="w-full">
+                      <SelectValue placeholder="Alege asiguratorul vinovatului" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {KNOWN_INSURERS.map((a) => (
+                        <SelectItem key={a} value={a}>
+                          {a}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
+            {referintaDosar(draft) && (
+              <p className="text-[12.5px] text-muted-foreground">
+                Referință WMe: <span className="font-semibold text-foreground">{referintaDosar(draft)}</span>
+                {lipsuriReferinta(draft).length > 0 && <span className="text-st-amber-tx"> · lipsește {lipsuriReferinta(draft).join(', ')}</span>}
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="fNrRezervare">Nr. rezervare (RBH)</Label>

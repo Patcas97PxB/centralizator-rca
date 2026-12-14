@@ -4,20 +4,19 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { FereastraAntet } from '@/components/ui/fereastra'
 import { AlegeDosar } from '@/components/unelte/VerificareTarif'
 import { ServiceCombobox } from '@/components/dosare/ServiceCombobox'
+import { TipDosarAlegere } from '@/components/dosare/TipDosarAlegere'
 import { useDosareContext } from '@/contexts/DosareContext'
 import { cheiLocale, useFolderLocal } from '@/lib/folder-local'
 import {
   RANDURI_MAIL,
-  TIPURI_DOSAR,
   campuriDinDosar,
   htmlMail,
   stariDinDosar,
-  subiectMail,
   textMail,
   type CampuriMail,
-  type PartiSubiect,
   type StareRand,
 } from '@/lib/mail-dosar'
+import { compuneReferinta, rolAsigurator, type PartiReferinta } from '@/lib/referinta-wme'
 import { KNOWN_INSURERS } from '@/lib/asiguratori'
 import { cn } from '@/lib/utils'
 
@@ -90,7 +89,8 @@ function ButonCopiere({ eticheta, text, html, primar }: { eticheta: string; text
 }
 
 export function CreareMail({ open, onClose, dosarInitial }: { open: boolean; onClose: () => void; dosarInitial?: string }) {
-  const { dosare, servicii } = useDosareContext()
+  const { dosare, servicii, salveazaRapid } = useDosareContext()
+  const [tipAles, setTipAles] = useState(false)
   const optiuniLead = useMemo(
     () => [{ id: 'walk-in', nume: 'WALK IN', telefon: '' }, ...servicii.filter((x) => x.nume.trim().toUpperCase() !== 'WALK IN')],
     [servicii],
@@ -113,6 +113,7 @@ export function CreareMail({ open, onClose, dosarInitial }: { open: boolean; onC
 
   function alege(id: string) {
     setDosarId(id)
+    setTipAles(false)
     const d = dosare.find((x) => x.id === id) ?? null
     // fără dosar: câmpuri goale de completat de mână (Lead și Stare rămân cu valorile obișnuite)
     setC(campuriDinDosar(d, leadObisnuit))
@@ -126,10 +127,10 @@ export function CreareMail({ open, onClose, dosarInitial }: { open: boolean; onC
 
   const set = (k: keyof CampuriMail, v: string) => setC((x) => ({ ...x, [k]: v }))
   // o parte a subiectului s-a schimbat → subiectul se refă după procedură
-  const setParte = <K extends keyof PartiSubiect>(k: K, v: PartiSubiect[K]) =>
+  const setParte = <K extends keyof PartiReferinta>(k: K, v: PartiReferinta[K]) =>
     setC((x) => {
       const y = { ...x, [k]: v }
-      return { ...y, subiect: subiectMail(y) }
+      return { ...y, subiect: compuneReferinta(y) }
     })
   // se poate completa și de mână, fără dosar (cererea utilizatorului, 04.11.2026)
   const text = textMail(c, stari)
@@ -147,24 +148,22 @@ export function CreareMail({ open, onClose, dosarInitial }: { open: boolean; onC
 
           <div>
             <span className={ETICHETA}>
-              Tip dosar <span className="font-normal text-tx-3">— dacă nu ești sigur, sună înainte să trimiți</span>
+              Tip dosar{' '}
+              <span className="font-normal text-tx-3">
+                {dosarAles && !dosarAles.tipDosar
+                  ? '— propus după nr. dosar; alege ca să confirmi (se salvează în dosar). Dacă nu ești sigur, sună înainte să trimiți'
+                  : '— dacă nu ești sigur, sună înainte să trimiți'}
+              </span>
             </span>
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-              {TIPURI_DOSAR.map((t) => (
-                <button
-                  key={t.cheie}
-                  type="button"
-                  aria-pressed={c.tip === t.cheie}
-                  onClick={() => setParte('tip', t.cheie)}
-                  className={cn(
-                    'h-10 rounded-lg border px-2 text-[13px] font-semibold transition-colors',
-                    c.tip === t.cheie ? 'border-primary bg-primary text-primary-foreground' : 'border-border-strong text-foreground hover:bg-surface-hover',
-                  )}
-                >
-                  {t.nume}
-                </button>
-              ))}
-            </div>
+            <TipDosarAlegere
+              ales={dosarAles ? dosarAles.tipDosar ?? (tipAles ? c.tip : undefined) : c.tip}
+              propus={c.tip}
+              onAlege={(t) => {
+                setTipAles(true)
+                setParte('tip', t)
+                if (dosarAles && dosarAles.tipDosar !== t) void salveazaRapid({ ...dosarAles, tipDosar: t })
+              }}
+            />
           </div>
           <div className={cn('grid gap-2.5', c.tip === 'casco_regres' ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3')}>
             <label>
@@ -177,14 +176,23 @@ export function CreareMail({ open, onClose, dosarInitial }: { open: boolean; onC
             </label>
             <label>
               <span className={ETICHETA}>
-                {c.tip === 'rca' ? 'Asigurator vinovat' : c.tip === 'casco_regres' ? 'Asigurator casco' : 'Asigurator păgubit'}
+                {rolAsigurator(c.tip)}
               </span>
               <input list="mail-asiguratori" value={c.asigurator} onChange={(e) => setParte('asigurator', e.target.value)} className={CAMP} />
             </label>
             {c.tip === 'casco_regres' && (
               <label>
                 <span className={ETICHETA}>RCA vinovat (regres)</span>
-                <input list="mail-asiguratori" value={c.regres} onChange={(e) => setParte('regres', e.target.value)} className={CAMP} />
+                <input
+                  list="mail-asiguratori"
+                  value={c.regres}
+                  onChange={(e) => setParte('regres', e.target.value)}
+                  onBlur={() => {
+                    if (dosarAles && (dosarAles.asiguratorRegres ?? '') !== c.regres.trim())
+                      void salveazaRapid({ ...dosarAles, tipDosar: c.tip, asiguratorRegres: c.regres.trim() })
+                  }}
+                  className={CAMP}
+                />
               </label>
             )}
             <datalist id="mail-asiguratori">

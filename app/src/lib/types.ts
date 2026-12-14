@@ -29,6 +29,9 @@ export interface DocumentDosar {
   adaugatDe?: string
 }
 
+/** RCA vinovat / decontare directă / casco cu regres / casco — dă formatul referinței WMe (subiectul mailului). */
+export type TipDosar = 'rca' | 'dd' | 'casco_regres' | 'casco'
+
 export interface Dosar {
   id: string
   nrDosar: string
@@ -75,6 +78,10 @@ export interface Dosar {
   endManual?: boolean
   /** Proprietarul auto păgubit, așa cum apare pe NC/PV (citit la PRELUARE DATE sau scris de mână). */
   proprietarPagubit?: string
+  /** Tipul dosarului pentru autoînlocuire (procedura din 14.12.2026). Lipsă = neconfirmat (se propune din nr. dosar). */
+  tipDosar?: TipDosar
+  /** Doar la „Casco cu regres”: asiguratorul RCA al vinovatului. */
+  asiguratorRegres?: string
   /** Din contractul final: data reală a plecării clientului cu mașina / a predării ei înapoi (YYYY-MM-DD). */
   dataPlecareContract?: string
   dataPredareContract?: string

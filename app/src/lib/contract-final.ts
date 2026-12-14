@@ -2,6 +2,8 @@
 // datele care confirma/completeaza dosarul, si detecteaza cand fisierul incarcat apartine
 // altui dosar (verificare incrucisata pe nr. contract/dosar/auto/asigurator).
 import { normalizeClasaCode } from './clase-auto'
+import { acelasiNrReferinta, citesteReferinta } from './referinta-wme'
+import type { TipDosar } from './types'
 
 export function formatPlate(raw: string): string {
   if (!raw) return ''
@@ -27,7 +29,9 @@ export function acelasiDosar(a: string | null | undefined, b: string | null | un
   const eq = dinOcr ? aproapeLaFel : (x: string, y: string) => x === y
   if (eq(normDosar(a), normDosar(b))) return true
   const faraSufix = (x?: string | null) => normDosar((x || '').replace(/\/\s*\d+\s*$/, ''))
-  return eq(faraSufix(a), faraSufix(b))
+  if (eq(faraSufix(a), faraSufix(b))) return true
+  // unul scris întreg, celălalt tăiat după procedura autoînlocuire ("RA23/BH/26/33243085" = "33243085")
+  return acelasiNrReferinta(a, b)
 }
 
 const RE_NR_RO = /^[A-Z]{1,2}\d{2,3}[A-Z]{3}$/
@@ -79,6 +83,9 @@ export interface ContractFinalExtras {
   dataPreluareReala?: string
   /** Clientul (caseta FACTURARE/PAGUBIT sau „Reprezentant Client”) — pentru Document intrare/ieșire. */
   proprietar?: string
+  /** Din Referința în formatul procedurii autoînlocuire (14.12.2026): tipul dosarului și, la casco cu regres, asiguratorul vinovatului. */
+  tipDosar?: TipDosar
+  asiguratorRegres?: string
   valid: boolean
 }
 
@@ -161,8 +168,21 @@ export function parseContractFinalText(fullText: string, dinOcr = false): Contra
     if (mNr2) out.nrInmatriculare = formatPlate(mNr2[1])
   }
 
-  // Referinta (colț dreapta-sus): "B126PJF - U21202010742" = nr. auto PĂGUBIT - nr. dosar.
-  const mRef = norm.match(/Referin[țt][ăa]\.?\s*(?:nr\.?)?\s*[:;]?\s*([A-Z0-9]{5,9})\s*-\s*([A-Za-z0-9](?:[A-Za-z0-9/]|-(?=[A-Za-z0-9])){4,29})/i)
+  // Referinta (colț dreapta-sus). Din 14.12.2026 e în formatul procedurii autoînlocuire:
+  // "B 100 ATM / RCA / U21204192312 / Groupama", "B 100 ATM / CASCO Allianz REGRES Grawe / ZB521321" (referinta-wme.ts).
+  // Nr. de dosar e scris tăiat după procedură ("33243085" pentru "RA23/BH/26/33243085") — comparat cu acelasiDosar.
+  let asigReferinta = ''
+  const mRefNou = norm.match(/Referin[țt][ăa]\.?\s*(?:nr\.?)?\s*[:;]?\s*(.{8,120})/i)
+  const refNou = mRefNou ? citesteReferinta(mRefNou[1]) : null
+  if (refNou) {
+    if (!dinOcr || RE_NR_RO.test(refNou.nrAuto)) out.nrAutoPagubit = formatPlate(refNou.nrAuto)
+    out.nrDosar = /\d/.test(refNou.nrDosar) ? refNou.nrDosar : ''
+    out.tipDosar = refNou.tip
+    asigReferinta = refNou.asigurator
+    if (refNou.regres) out.asiguratorRegres = refNou.regres
+  }
+  // Formatul vechi: "B126PJF - U21202010742" = nr. auto PĂGUBIT - nr. dosar.
+  const mRef = refNou ? null : norm.match(/Referin[țt][ăa]\.?\s*(?:nr\.?)?\s*[:;]?\s*([A-Z0-9]{5,9})\s*-\s*([A-Za-z0-9](?:[A-Za-z0-9/]|-(?=[A-Za-z0-9])){4,29})/i)
   if (mRef) {
     // La scan, un nr. auto care nu arata a nr. romanesc e aproape sigur citit gresit — il ignoram.
     const plate = mRef[1].toUpperCase()
@@ -198,9 +218,10 @@ export function parseContractFinalText(fullText: string, dinOcr = false): Contra
     Generali: /generali/i, Gothaer: /gothaer/i, Grawe: /grawe/i, Groupama: /groupama/i,
     Hellas: /hellas/i, Omniasig: /omniasig/i, Uniqa: /uniqa/i,
   }
-  for (const [nume, re] of Object.entries(ALIASE)) {
-    if (re.test(norm)) { out.asigurator = nume; break }
-  }
+  // Asiguratorul dosarului din referință are prioritate (la casco cu regres pe contract apar doi asiguratori).
+  const numeCunoscut = (x: string) => Object.entries(ALIASE).find(([, re]) => re.test(x))?.[0] ?? ''
+  out.asigurator = (asigReferinta && numeCunoscut(asigReferinta)) || numeCunoscut(norm)
+  if (out.asiguratorRegres) out.asiguratorRegres = numeCunoscut(out.asiguratorRegres) || out.asiguratorRegres
 
   out.valid = !!(out.nrContract || out.valoare)
   return out

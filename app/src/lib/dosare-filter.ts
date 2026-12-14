@@ -1,3 +1,4 @@
+import { referintaDosar } from './referinta-wme'
 import { avizDosar, calculRCA, etapaDosar, predareCurand, urgentaDosar, zileRamase, type TipAviz } from './rca-calc'
 import type { Dosar, Etapa } from './types'
 
@@ -37,7 +38,7 @@ const fara = (s: string) => s.replace(/[\s\-./]/g, '')
 export function corespundeCautarii(d: Dosar, search: string): boolean {
   if (!search) return true
   const hay = [d.nrDosar, d.nrRezervare, d.nrAutoPagubit, d.marcaModel, d.nrAutoInlocuire,
-    d.asigurator, d.service, d.telClient, d.telService, d.notes, d.proprietarPagubit]
+    d.asigurator, d.service, d.telClient, d.telService, d.notes, d.proprietarPagubit, referintaDosar(d)]
     .join(' ')
     .toLowerCase()
   const s = search.toLowerCase()
