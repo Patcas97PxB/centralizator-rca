@@ -13,11 +13,12 @@ export interface Firma {
   adresa?: string
 }
 
+// Date de pe banicurati.ro (ONRC), verificate 15.12.2026; J în formatul nou al registrului.
 const CUNOSCUTE: Firma[] = [
-  { nume: 'BT LEASING TRANSILVANIA IFN SA', cui: 'RO7424119', j: 'J12/1096/1995', adresa: 'Cluj-Napoca, Str. Constantin Brâncuși nr. 74-76, et. 1, jud. Cluj' },
-  { nume: 'BCR LEASING IFN SA', cui: 'RO13795308', j: 'J40/3213/2001' },
+  { nume: 'BT LEASING TRANSILVANIA IFN SA', cui: '7424119', j: 'J1995001096127', adresa: 'Cluj-Napoca, Bd. 21 Decembrie 1989 nr. 77, jud. Cluj' },
+  { nume: 'BCR LEASING IFN SA', cui: '13795308', j: 'J2001003213400', adresa: 'București, Str. Orhideelor nr. 15D, Sector 6' },
   { nume: 'PORSCHE LEASING ROMANIA IFN SA', cui: '12064199', j: 'J2004000493231', adresa: 'Voluntari, Bd. Pipera nr. 2, jud. Ilfov' },
-  { nume: 'BRD SOGELEASE IFN SA', cui: '14080565', j: 'J2001006764404' },
+  { nume: 'BRD SOGELEASE IFN SA', cui: '14080565', j: 'J2001006764404', adresa: 'București, Bd. Ion Mihalache nr. 1-7, Sector 1' },
 ]
 
 /** Cheia de căutare: fără diacritice, punctuație, forma juridică și cuvinte de umplutură. */

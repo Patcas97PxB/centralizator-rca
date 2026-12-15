@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Download, FilePlus2, Loader2, Minus, Plus, RefreshCw } from 'lucide-react'
+import { Download, ExternalLink, FilePlus2, Loader2, Minus, Plus, RefreshCw, Search } from 'lucide-react'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -11,7 +11,7 @@ import { afisAuto, afisDosar } from '@/lib/referinta-wme'
 import { HARTI } from '@/lib/cereri/harti'
 import { cesiuneDinDosar, cnpValid, hartaPentru, valori, type DateCesiune, type Optiuni } from '@/lib/cereri/date'
 import { citesteCesiune, completeazaFirma, fisiereDeCitit, useStareCitireCesiune, VERSIUNE_CITIRE } from '@/lib/cereri/fundal'
-import { tineMinteFirma } from '@/lib/cereri/firme'
+import { cautaFirma, tineMinteFirma } from '@/lib/cereri/firme'
 import type { Dosar } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -268,6 +268,42 @@ export function CesiuneCerereModal({
     } else if (['suma', 'factura', 'data'].includes(camp)) setO((s) => ({ ...s, sume: true }))
   }
 
+  // ---------- CUI și J pentru firme ----------
+  // 1) firmele știute (leasing-uri + ce a scris cineva din echipă); 2) altfel: căutarea pe internet într-o filă nouă
+  //    și textul paginii firmei lipit aici → CUI, J, sediu (se țin minte pentru data viitoare).
+  const [firmaCautare, setFirmaCautare] = useState<'' | 'negasit' | 'gasit'>('')
+  const [textFirma, setTextFirma] = useState('')
+  async function cautaCuiJ() {
+    const f = await cautaFirma(c.nume)
+    if (f && f.cui && f.j) {
+      setC((s) => ({ ...s, cui: f.cui || s.cui, j: f.j || s.j, adresa: s.adresa || f.adresa || '' }))
+      setFirmaCautare('gasit')
+    } else setFirmaCautare('negasit')
+  }
+  function extrageDinTextFirma() {
+    const t = textFirma.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    const cui = t.match(/\b(?:CUI|C\.U\.I\.|CIF|cod (?:unic de inregistrare|fiscal))\s*[:.]?\s*((?:RO\s?)?\d{2,10})\b/i)
+    const j = t.match(/\bJ\s?\d{13}\b/) || t.match(/\bJ\s?\d{1,2}\s?\/\s?\d{1,7}\s?\/\s?\d{4}\b/)
+    const sediu = textFirma.match(/(?:Sediu(?:l)?(?: social)?|Adres[aă](?: sediu)?)\s*[:.]?\s*([^\n]{8,160})/i)
+    if (!c.nume.trim()) {
+      const den = textFirma.match(/Denumire\s*[:.]?\s*([^\n]{3,120})/i)
+      if (den) setC((s) => ({ ...s, nume: den[1].trim().toLocaleUpperCase('ro-RO') }))
+    }
+    const n = {
+      cui: cui ? cui[1].replace(/\s/g, '').toUpperCase() : '',
+      j: j ? j[0].replace(/\s/g, '').toUpperCase() : '',
+      adresa: sediu ? sediu[1].trim() : '',
+    }
+    if (!n.cui && !n.j) {
+      setNota('Nu am găsit CUI sau J în textul lipit.')
+      return
+    }
+    setC((s) => ({ ...s, cui: n.cui || s.cui, j: n.j || s.j, adresa: s.adresa || n.adresa }))
+    void tineMinteFirma({ nume: c.nume.toLocaleUpperCase('ro-RO'), ...n })
+    setTextFirma('')
+    setFirmaCautare('gasit')
+  }
+
   const cnpRau = !!c.cnp && !cnpValid(c.cnp)
   // la firme, după ce s-a scris denumirea: CUI/J/sediul din firmele știute
   const cautaDupaNume = () => {
@@ -368,6 +404,41 @@ export function CesiuneCerereModal({
                 <>
                   {camp('cui', 'CUI (cum e scris, cu/fără RO)')}
                   {camp('j', 'Nr. Registrul Comerțului')}
+                  <div className="col-span-2 grid gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button type="button" className={BTN_SECUNDAR} disabled={!c.nume.trim()} onClick={() => void cautaCuiJ()}>
+                        <Search className="size-4" aria-hidden="true" />
+                        Caută CUI și J
+                      </button>
+                      {firmaCautare === 'gasit' && <span className="text-[12.5px] text-st-green-tx">Completat.</span>}
+                    </div>
+                    {firmaCautare === 'negasit' && (
+                      <div className="grid gap-2 rounded-lg border border-border bg-surface-2 p-3 text-[12.5px] text-tx-2">
+                        <p>
+                          Firma nu e încă știută. Deschide-o pe banicurati.ro
+                          {c.cui.replace(/\D/g, '') ? '' : ' (caută după denumire: „' + c.nume + '”)'}, copiază pagina firmei (Ctrl+A, Ctrl+C) și lipește-o aici — CUI-ul, J-ul și sediul se completează și se țin minte pentru toată echipa.
+                        </p>
+                        <a
+                          href={c.cui.replace(/\D/g, '') ? 'https://banicurati.ro/firma/' + c.cui.replace(/\D/g, '') : 'https://banicurati.ro/verificare-firma'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex w-fit items-center gap-1 font-semibold text-primary hover:underline"
+                        >
+                          <ExternalLink className="size-3.5" aria-hidden="true" />
+                          {c.cui.replace(/\D/g, '') ? 'Deschide firma cu CUI ' + c.cui.replace(/\D/g, '') + ' pe banicurati.ro' : 'Deschide banicurati.ro'}
+                        </a>
+                        <textarea
+                          value={textFirma}
+                          onChange={(e) => setTextFirma(e.target.value)}
+                          placeholder="Lipește aici textul paginii firmei"
+                          className="min-h-20 w-full rounded-md border border-contur-camp bg-card px-2.5 py-2 text-[13px] text-foreground"
+                        />
+                        <button type="button" className={cn(BTN_PRIMAR, 'w-fit')} disabled={!textFirma.trim()} onClick={extrageDinTextFirma}>
+                          Extrage CUI, J și sediu
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </>
               ) : (
                 <>
