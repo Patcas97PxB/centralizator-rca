@@ -303,3 +303,27 @@ export async function citesteDeviz(
   if (analiza && a2 && a2.incomplet) best = a2.ore > analiza.ore ? a2 : analiza
   return { text, ocr, analiza: best }
 }
+
+/** Textul unui PDF cu text, PE RÂNDURI (după poziția pe pagină) — `readPdfText` lipește tot pe un rând,
+ *  iar regulile pentru cesiune caută etichetele la început de rând („Adresă / Telefon”, „Domiciliul”). */
+export async function readPdfTextRanduri(file: File): Promise<string> {
+  const buf = await file.arrayBuffer()
+  const pdf = await pdfjsLib.getDocument({ data: buf, disableWorker: true }).promise
+  let out = ''
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i)
+    const items = (await page.getTextContent()).items as { str: string; transform?: number[] }[]
+    const randuri: { y: number; bucati: { x: number; s: string }[] }[] = []
+    for (const it of items) {
+      if (!it.str?.trim()) continue
+      const x = it.transform?.[4] ?? 0
+      const y = it.transform?.[5] ?? 0
+      let r = randuri.find((q) => Math.abs(q.y - y) < 3)
+      if (!r) randuri.push((r = { y, bucati: [] }))
+      r.bucati.push({ x, s: it.str })
+    }
+    randuri.sort((a, b) => b.y - a.y)
+    out += randuri.map((r) => r.bucati.sort((a, b) => a.x - b.x).map((b) => b.s).join(' ')).join('\n') + '\n'
+  }
+  return out
+}

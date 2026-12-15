@@ -121,3 +121,14 @@ export function descarca(date: Blob | Uint8Array, nume: string) {
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 5000)
 }
+
+/** Textul cesiunii pe paragrafe, cu {câmpuri} — pentru previzualizarea din fereastră. */
+export async function cesiuneParagrafe(tip: TipCedent): Promise<string[]> {
+  const url = docxuri[`./formulare/cesiune-${tip.toLowerCase()}.docx`]
+  const zip = new PizZip(await octeti(url))
+  const xml = zip.file('word/document.xml')!.asText()
+  return (xml.match(/<w:p[ >][\s\S]*?<\/w:p>/g) ?? [])
+    .map((p) => (p.match(/<w:t(?: [^>]*)?>([\s\S]*?)<\/w:t>/g) ?? []).map((t) => t.replace(/<[^>]+>/g, '')).join(''))
+    .map((t) => t.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'))
+    .filter((t) => t.trim())
+}

@@ -37,6 +37,9 @@ export interface DateCesiune {
   caPF: boolean
   /** Formularul de cerere ales de mână (id din HARTI); gol = după asigurător. */
   formular?: string
+  /** Versiunea citirii din documente (în fundal sau din fereastră) și fișierele citite. */
+  citit?: number
+  cititDin?: string[]
 }
 
 export const CESIUNE_GOALA: DateCesiune = {
@@ -126,7 +129,6 @@ export interface Optiuni {
 export function valori(d: Dosar, c: DateCesiune, o: Optiuni, harta?: HartaCerere): { v: Record<string, string | boolean>; tipFormular: TipCedent } {
   // rubricile goale ale adresei se iau din rândul întreg (localitatea = prima bucată, dacă nu scrie „mun./loc.”)
   const imp = imparteAdresa(c.adresa)
-  if (!imp.localitate && c.adresa.includes(',')) imp.localitate = c.adresa.split(',')[0].trim()
   c = { ...c }
   for (const k of ['localitate', 'strada', 'nr', 'bl', 'sc', 'et', 'ap', 'judet'] as const) if (!c[k] && imp[k]) c[k] = imp[k]!
   const PJ = c.tip === 'PJ'
@@ -175,6 +177,8 @@ export function valori(d: Dosar, c: DateCesiune, o: Optiuni, harta?: HartaCerere
 }
 
 // ---------- citirea din documente (text din OCR / PDF) ----------
+// Reglat pe NC-urile reale din tests/fixtures/extractie-camp.json (Groupama, Eazy, Allianz, Hellas,
+// Asirom, Generali, Grawe, Axeria) și pe constatarea amiabilă („Adresa/Adresse/Address”, raportat pe BH85ASI).
 const faraDiac = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 export function cnpValid(c: string): boolean {
@@ -187,8 +191,89 @@ export function cnpValid(c: string): boolean {
   return r === +c[12]
 }
 
-function curat(s: string) {
-  return s.replace(/\s+/g, ' ').replace(/^[\s:.,;\-–]+|[\s:.,;\-–]+$/g, '').trim()
+const LUNI: Record<string, string> = {
+  ian: '01', jan: '01', feb: '02', mar: '03', apr: '04', mai: '05', may: '05', iun: '06', jun: '06',
+  iul: '07', jul: '07', lul: '07', lu: '07', aug: '08', sep: '09', oct: '10', noi: '11', nov: '11', dec: '12',
+}
+
+/** Prima dată din bucată, ca „zz.ll.aaaa” (13.09.2026, 13/09/2026, 13-09-2026, 2026-09-13, 17.apr.2026, 22/Iul/2025). */
+export function primaData(s: string): string {
+  const iso = s.match(/\b(20\d{2})[-./](\d{1,2})[-./](\d{1,2})\b/)
+  const ro = s.match(/\b(\d{1,2})\s?[./-]\s?(\d{1,2})\s?[./-]\s?(20\d{2}|\d{2})\b/)
+  const luna = s.match(/\b(\d{1,2})\s?[./ -]\s?([a-z]{2,4})\.?\s?[./ -]?\s?(20\d{2})/i)
+  const cand: { i: number; v: string }[] = []
+  if (iso) cand.push({ i: iso.index!, v: `${iso[3].padStart(2, '0')}.${iso[2].padStart(2, '0')}.${iso[1]}` })
+  if (ro) cand.push({ i: ro.index!, v: `${ro[1].padStart(2, '0')}.${ro[2].padStart(2, '0')}.${ro[3].length === 2 ? '20' + ro[3] : ro[3]}` })
+  if (luna && LUNI[luna[2].toLowerCase()]) cand.push({ i: luna.index!, v: `${luna[1].padStart(2, '0')}.${LUNI[luna[2].toLowerCase()]}.${luna[3]}` })
+  cand.sort((a, b) => a.i - b.i)
+  const v = cand[0]?.v ?? ''
+  const [z, l] = v.split('.').map(Number)
+  return z >= 1 && z <= 31 && l >= 1 && l <= 12 ? v : ''
+}
+
+/** Data accidentului: după etichetele „Data evenimentului”, „Data producerii accidentului/evenimentului”, „Data eveniment/ Event date”.
+ *  Valoarea poate fi pe același rând sau pe următorul (Generali: etichete pe un rând, valori dedesubt). */
+export function dataEveniment(text: string): string {
+  const t = faraDiac(text)
+  const re = /data\s*(?:producerii\s*)?(?:a\s*)?(?:evenimentului|eveniment|accidentului|accident)\b(?!\s*(?:la asigurator|avizar))|privind\s+dosarul\s+de\s+dauna/gi
+  for (const m of t.matchAll(re)) {
+    const dupa = t.slice(m.index! + m[0].length, m.index! + m[0].length + 90)
+    const d = primaData(dupa)
+    if (d) return d
+  }
+  return ''
+}
+
+const RAND_STRAIN = /capital|\bRC\b|reg\.?\s*com|sediu|cod lei|euid|asigur|autoriz|supraveghere|operator|reclama|iban|banca|swift/i
+
+/** CNP/CUI din rubrica păgubitului (nu al asigurătorului din subsol). */
+function coduri(t: string) {
+  const out = { cnp: [] as string[], cui: '' }
+  for (const linie of t.split(/\n/)) {
+    if (RAND_STRAIN.test(linie)) continue
+    for (const m of linie.matchAll(/(?<!\d)(\d(?: ?\d){12})(?!\d)/g)) {
+      const c = m[1].replace(/ /g, '')
+      if (cnpValid(c) && !out.cnp.includes(c)) out.cnp.push(c)
+    }
+    if (!out.cui) {
+      const m = linie.match(/(?:CNP\s*\/\s*C\.?U\.?I|C\.?U\.?I\.?\s*\/\s*CNP|cod\s+fiscal(?:\s*\/\s*CNP)?|cod\s+unic\s+de\s+inregistrare|\bC\.?U\.?I\b\.?|\bC\.?I\.?F\b\.?)\s*[:.]?\s*((?:RO\s?)?\d[\d ]{0,11}\d)/i)
+      if (m) {
+        const v = m[1].replace(/\s/g, '').toUpperCase()
+        const cifre = v.replace(/^RO/, '')
+        if (cifre.length === 13 && cnpValid(cifre)) { if (!out.cnp.includes(cifre)) out.cnp.push(cifre) }
+        else if (cifre.length >= 2 && cifre.length <= 10 && !/^0+$/.test(cifre)) out.cui = v
+      }
+    }
+  }
+  return out
+}
+
+const NU_E_ADRESA = /https?:|www\.|@|sediu|capital|asigur|reconstatare|justiti|pentru |mail|vederea|reparat|constatar|dosar|marc[aă]|model|culoare|serie|sasiu|\bkm\b|telefon(ul)?\s*$/i
+const ETICHETE_ADRESA = /^(?:\s*(?:\/|adres[aă]|adresse|address|domicili\w*|telefon|tel\.?|e-?mail|:|\|))+\s*/i
+
+function curataAdresa(v: string): string {
+  let a = v.replace(ETICHETE_ADRESA, '')
+  a = a.replace(/\s*[/|]\s*(?:\+?4?0?\d[\d .-]{7,})\s*$/, '') // „… / 0741673592”
+  a = a.replace(/\s*(?:tel(?:efon)?\.?|e-?mail)\s*[:.]?.*$/i, '')
+  a = a.replace(/[\s,/|]+$/, '').replace(/^[\s,/|]+/, '').replace(/\s+/g, ' ').trim()
+  return a
+}
+const pareAdresa = (a: string) =>
+  a.length >= 6 && /[a-z]/i.test(a) && !NU_E_ADRESA.test(a) && (/\d/.test(a) || /\b(str|strada|bd|b-dul|calea|sat|com|loc|jud|nr)\b|,/i.test(a)) && !/^[\d\s/.-]+$/.test(a)
+
+/** Adresa păgubitului: rândul cu eticheta „Adresă / Telefon”, „Adresa/Adresse/Address”, „Domiciliul” — valoarea pe același rând sau pe următorul. */
+export function adresaDinText(text: string): string {
+  const linii = text.split(/\n/)
+  for (let i = 0; i < linii.length; i++) {
+    const l = faraDiac(linii[i])
+    if (!/^\s*\|?\s*(adres[aă]|domicili)/i.test(l)) continue
+    if (/la adresa|sediu/i.test(l)) continue
+    const pe = curataAdresa(linii[i])
+    if (pareAdresa(pe)) return pe
+    const urm = curataAdresa(linii[i + 1] ?? '')
+    if (pareAdresa(urm)) return urm
+  }
+  return ''
 }
 
 /** Ce se poate scoate din textul unui document: CNP-uri valide, CUI, J, data accidentului, împuternicit, adresă. */
@@ -205,27 +290,15 @@ export interface DinDocument {
 
 export function extrageDinText(text: string): DinDocument {
   const t = faraDiac(text || '')
-  const r: DinDocument = { cnp: [], cui: '', j: '', dataEveniment: '', imputernicit: '', adresa: '', ciSerie: '', ciNr: '' }
-  // CNP: 13 cifre cu cifra de control corectă (OCR-ul pune uneori spații între cifre)
-  for (const m of t.matchAll(/(?<!\d)(\d(?: ?\d){12,40})(?!\d)/g)) {
-    const cifre = m[1].replace(/ /g, '')
-    // doar exact 13 cifre (altfel ferestre din IBAN-uri/numere lungi ar da CNP-uri „valide” din întâmplare)
-    if (cifre.length === 13 && cnpValid(cifre) && !r.cnp.includes(cifre)) r.cnp.push(cifre)
-  }
-  const cui = t.match(/\b(?:C\.?U\.?I\.?|C\.?I\.?F\.?|cod (?:unic de inregistrare|fiscal))\s*[:.]?\s*((?:RO\s?)?\d{2,10})\b/i)
-  if (cui) r.cui = cui[1].replace(/\s/g, '').toUpperCase()
-  const j = t.match(/\bJ\s?\d{13}\b/) || t.match(/\bJ\s?\d{1,2}\s?\/\s?\d{1,7}\s?\/\s?\d{4}\b/)
+  const c = coduri(t)
+  const r: DinDocument = { cnp: c.cnp, cui: c.cui, j: '', dataEveniment: dataEveniment(t), imputernicit: '', adresa: adresaDinText(text || ''), ciSerie: '', ciNr: '' }
+  const j = t.split('\n').filter((l) => !RAND_STRAIN.test(l)).join('\n').match(/\bJ\s?\d{13}\b|\bJ\s?\d{1,2}\s?\/\s?\d{1,7}\s?\/\s?\d{4}\b/)
   if (j) r.j = j[0].replace(/\s/g, '').toUpperCase()
-  const ev = t.match(/data\s+(?:producerii\s+)?(?:evenimentului|accidentului|daunei|incidentului)[^\d]{0,25}(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})/i)
-    || t.match(/(?:eveniment|accident)\s+(?:din|produs (?:la|in) data de)[^\d]{0,15}(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})/i)
-  if (ev) r.dataEveniment = ev[1].replace(/[/-]/g, '.')
-  // împuternicirea: „împuternicesc pe (dl./dna.) NUME”, „împuternicit: NUME”
-  const imp = t.match(/imputernic\w*\s+(?:pe\s+)?(?:d(?:l|na|-l|-na)\.?\s+)?([A-Z][A-Za-z-]+(?:\s+[A-Z][A-Za-z-]+){1,3})/)
-    || t.match(/imputernicit\s*[:.]\s*([A-Z][A-Za-z-]+(?:\s+[A-Z][A-Za-z-]+){1,3})/i)
-  if (imp && !/^(SA|SRL|IFN|CNP)$/i.test(imp[1])) r.imputernicit = curat(imp[1]).toUpperCase()
-  const adr = t.match(/(?:domicili\w*(?:\s+in)?|adresa|sediu(?:l)?(?:\s+social)?(?:\s+in)?)\s*[:.]?\s*([^\n]{8,120})/i)
-  if (adr) r.adresa = curat(adr[1].split(/\b(?:CNP|CUI|tel|telefon|e-?mail|nr\.? de ordine)\b/i)[0])
-  const ci = t.match(/\bseria\s*[:.]?\s*([A-Z]{2})\s*(?:nr\.?|numar(?:ul)?)\s*[:.]?\s*(\d{6})\b/i)
+  // împuternicirea: „împuternicesc pe (dl./dna.) NUME”, „Împuternicit: NUME” (nu „Proprietar / Imputernicit:”, acolo e proprietarul)
+  const imp = t.match(/imputernices?c\w*\s+(?:pe\s+)?(?:d(?:l|na|-l|-na)\.?\s+)?([A-Z][A-Za-z-]+(?:\s+[A-Z][A-Za-z-]+){1,3})/)
+    || t.match(/(?<!\/\s?)\bimputernicit\s*[:.]\s*([A-Z][A-Za-z-]+(?:\s+[A-Z][A-Za-z-]+){1,3})/)
+  if (imp && !/^(SA|SRL|IFN|CNP|XXXX)\b/i.test(imp[1])) r.imputernicit = imp[1].replace(/\s+/g, ' ').trim().toUpperCase()
+  const ci = t.match(/\bseria\s*[:.]?\s*([A-Z]{2})\s*[,]?\s*(?:nr\.?|numar(?:ul)?)\s*[:.]?\s*(\d{6})\b/i) || t.match(/CI\s*serie\s*\/\s*nr\s*[:.]?\s*([A-Z]{2})\s*\/\s*(\d{6})/i)
   if (ci) {
     r.ciSerie = ci[1].toUpperCase()
     r.ciNr = ci[2]
@@ -238,6 +311,11 @@ export function imparteAdresa(a: string): Partial<DateCesiune> {
   const s = ' ' + a + ' '
   const g = (re: RegExp) => s.match(re)?.[1]?.trim() ?? ''
   const strada = g(/\b(?:str(?:ada)?|bd|b-dul|bulevardul|calea|sos(?:eaua)?|aleea|piata)\.?\s+([^,]+?)(?=,|\s+nr\b)/i)
+  // fără „mun./loc./jud.”: „STRADA PADURII, NR.6, ORADEA, BIHOR” → localitatea = prima bucată care nu e stradă/număr,
+  // județul = ultima (dacă sunt cel puțin două astfel de bucăți)
+  const libere = a.split(/[,/]/).map((x) => x.trim()).filter((x) =>
+    x && !/\d/.test(x) && !/^(str(ada)?|bd|b-dul|bulevardul|calea|sos|soseaua|aleea|piata|nr|bl|sc|et|ap|jud|judetul|sector|mun|loc|com|sat|oras)\b\.?/i.test(x),
+  )
   return {
     strada,
     nr: g(/\bnr\.?\s*([\w/-]+)/i),
@@ -245,7 +323,7 @@ export function imparteAdresa(a: string): Partial<DateCesiune> {
     sc: g(/\bsc(?:ara)?\.?\s*([\w-]+)/i),
     et: g(/\bet(?:aj)?\.?\s*([\w-]+)/i),
     ap: g(/\bap(?:artament)?\.?\s*([\w-]+)/i),
-    judet: g(/\b(?:jud(?:etul)?|jud)\.?\s*([A-Za-zăâîșțĂÂÎȘȚ-]+)/i) || g(/\b(sector(?:ul)?\s*\d)/i),
-    localitate: g(/\b(?:mun(?:icipiul)?|loc(?:alitatea)?|oras(?:ul)?|com(?:una)?|sat(?:ul)?)\.?\s+([A-Za-zăâîșțĂÂÎȘȚ-]+(?:\s[A-Za-zăâîșțĂÂÎȘȚ-]+)?)/i),
+    judet: g(/\b(?:jud(?:etul)?|jud)\.?\s*([A-Za-zăâîșțĂÂÎȘȚ-]+)/i) || g(/\b(sector(?:ul)?\s*\d)/i) || (libere.length >= 2 ? libere[libere.length - 1] : ''),
+    localitate: g(/\b(?:mun(?:icipiul)?|loc(?:alitatea)?|oras(?:ul)?|com(?:una)?|sat(?:ul)?)\.?\s+([A-Za-zăâîșțĂÂÎȘȚ-]+(?:\s[A-Za-zăâîșțĂÂÎȘȚ-]+)?)/i) || libere[0] || '',
   }
 }

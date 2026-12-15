@@ -1,37 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Download, FileSearch, FolderOpen, Laptop } from 'lucide-react'
+import { Download, FolderOpen, Loader2, RefreshCw } from 'lucide-react'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Lista } from '@/components/ui/lista'
 import { BTN_PRIMAR, BTN_SECUNDAR, FEREASTRA_MARE, FereastraAntet, FereastraSubsol } from '@/components/ui/fereastra'
-import { fisiereLocale, useFolderLocal, type FisierLocal } from '@/lib/folder-local'
-import { citesteDocument } from '@/lib/citeste-document'
+import { fisiereLocale, useFolderLocal } from '@/lib/folder-local'
+import { pdfLibDisponibil, pdfToImageBlobs } from '@/lib/pdf-ocr'
 import { afisAuto, afisDosar } from '@/lib/referinta-wme'
 import { HARTI } from '@/lib/cereri/harti'
-import {
-  cesiuneDinDosar, cnpValid, extrageDinText, hartaPentru, imparteAdresa, parePJ, valori,
-  type DateCesiune, type Optiuni,
-} from '@/lib/cereri/date'
+import { cesiuneDinDosar, cnpValid, hartaPentru, valori, type DateCesiune, type Optiuni } from '@/lib/cereri/date'
+import { citesteCesiune, completeazaFirma, fisiereDeCitit, useStareCitireCesiune, VERSIUNE_CITIRE } from '@/lib/cereri/fundal'
+import { tineMinteFirma } from '@/lib/cereri/firme'
 import type { Dosar } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
-// Cesiune de creanță + cerere de despăgubire pentru un dosar (cerut 15.12.2026): datele vin din dosar
-// (nr. dosar, nr. auto, marca/model, asigurător, proprietar) și din documentele dosarului de pe laptop
-// (NC, talon/CI, împuternicire), citite cu același OCR ca PRELUARE DATE. Utilizatorul verifică, apoi
-// descarcă cesiunea (Word, cu antetul Autonom) și cererea (formularul original al asigurătorului).
-// Ce se scrie pe ele urmează exemplele completate de utilizator: fără sume, factură, dată și bife de plată.
-
-const RELEVANT = /nc|constat|talon|certificat|inmatricul|buletin|\bci\b|identitate|imputern|procura|delegat|doc|pagubit|onrc|cui/i
-
-function utile(f: FisierLocal) {
-  const n = f.nume.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-  if (/de semnat/.test(n)) return false
-  if (f.chei.some((c) => ['deviz', 'contract', 'pv_predare', 'intrare_iesire', 'cesiune', 'cerere_despagubire', 'doc_vinovat'].includes(c))) return false
-  return f.chei.includes('nc') || f.chei.includes('doc_pagubit') || RELEVANT.test(n)
-}
+// Cesiune de creanță + cerere de despăgubire pentru un dosar (cerut 15.12.2026). Datele vin din dosar și din
+// NC/împuternicirea de pe laptop, citite deja în fundal (lib/cereri/fundal.ts) — fereastra doar le arată.
+// În dreapta: documentul exact cum iese (formularul original al asigurătorului / cesiunea Autonom), actualizat
+// pe loc; la cesiune, un loc gol se poate apăsa ca să ajungi la câmpul lui (cerut: „preview live cu spațiile
+// unde se completează”). Fără sume, factură, dată și bife de plată — ca în exemplele utilizatorului.
 
 type Stare = { text: string; eroare?: boolean } | null
+
+/** Câmpul din stânga care completează fiecare loc din cesiune (cele „din dosar” se schimbă din Editează). */
+const CAMP_PENTRU: Record<string, string> = {
+  cedent_nume: 'nume', cedent_adresa: 'adresa', cedent_cnp: 'cnp', cedent_cui: 'cui', cedent_j: 'j', reprezentant: 'imputernicit',
+  suma: 'suma', suma_debit: 'suma', factura_nr: 'factura', data: 'data',
+}
+const DIN_DOSAR: Record<string, string> = { debitor: 'asigurătorul', marca: 'marca', model: 'modelul', nr_auto: 'nr. auto', dosar_nr: 'nr. dosar' }
 
 export function CesiuneCerereModal({
   dosar,
@@ -47,128 +44,139 @@ export function CesiuneCerereModal({
   const [c, setC] = useState<DateCesiune>(() => cesiuneDinDosar(dosar))
   const [o, setO] = useState<Optiuni>({ sume: false, suma: '', factura: '', data: '' })
   const [stare, setStare] = useState<Stare>(null)
-  const [citite, setCitite] = useState<string[]>([])
   const [seFace, setSeFace] = useState<'' | 'cc' | 'cd'>('')
+  const [vedere, setVedere] = useState<'cd' | 'cc'>('cd')
   const inputRef = useRef<HTMLInputElement>(null)
   const folder = useFolderLocal()
-  const fisiere = useMemo(() => fisiereLocale(folder, dosar).filter((f) => f.deschide && utile(f)), [folder, dosar])
+  const fisiere = useMemo(() => fisiereDeCitit(fisiereLocale(folder, dosar)), [folder, dosar])
+  const fundal = useStareCitireCesiune(dosar.id)
 
-  useEffect(() => {
-    if (!open) return
-    setC(cesiuneDinDosar(dosar))
-    setO({ sume: false, suma: '', factura: '', data: '' })
-    setStare(null)
-    setCitite([])
-    // doar la deschidere
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
-
-  const harta = hartaPentru(dosar.asigurator, c.formular)
-  const set = (p: Partial<DateCesiune>) => setC((s) => ({ ...s, ...p }))
-
-  /** Completează doar câmpurile goale (ce a scris utilizatorul nu se suprascrie). */
-  function completeaza(p: Partial<DateCesiune>) {
-    setC((s) => {
-      const n = { ...s }
-      for (const [k, val] of Object.entries(p) as [keyof DateCesiune, unknown][]) {
-        if (val && !n[k]) (n as Record<string, unknown>)[k] = val
-      }
-      return n
-    })
-  }
-
-  async function citeste(files: { nume: string; file: () => Promise<File> }[]) {
-    if (!files.length) {
-      setStare({ text: 'Nu am găsit documente de citit. Alege fișierele de mână.', eroare: true })
-      return
-    }
-    const gasite: string[] = []
-    let proprietar = ''
-    const cnpuri: string[] = []
+  async function citeste(f: { nume: string; file: () => Promise<File> }[]) {
     try {
-      for (const [i, x] of files.entries()) {
-        setStare({ text: `Citesc ${x.nume} (${i + 1} din ${files.length})…` })
-        const f = await x.file()
-        const r = await citesteDocument([f], (m) => setStare({ text: `${x.nume}: ${m}` }))
-        const d = extrageDinText(r.text)
-        if (r.extras.proprietar && !proprietar) proprietar = r.extras.proprietar
-        cnpuri.push(...d.cnp.filter((k) => !cnpuri.includes(k)))
-        const ce: string[] = []
-        if (r.extras.proprietar) ce.push('proprietar')
-        if (d.cnp.length) ce.push('CNP')
-        if (d.cui) ce.push('CUI')
-        if (d.j) ce.push('J')
-        if (d.dataEveniment) ce.push('data accidentului')
-        if (d.imputernicit) ce.push('împuternicit')
-        if (d.adresa) ce.push('adresă')
-        gasite.push(x.nume + (ce.length ? ': ' + ce.join(', ') : ': nimic util'))
-        const adr = d.adresa ? { adresa: d.adresa, ...imparteAdresa(d.adresa) } : {}
-        completeaza({ cui: d.cui, j: d.j, dataEveniment: d.dataEveniment, imputernicit: d.imputernicit, ciSerie: d.ciSerie, ciNr: d.ciNr, ...adr })
-      }
-      setC((s) => {
-        const n = { ...s }
-        if (!n.nume && proprietar) {
-          n.nume = proprietar.toLocaleUpperCase('ro-RO')
-          n.tip = parePJ(proprietar) ? 'PJ' : 'PF'
-        }
-        // primul CNP valid = al păgubitului (PF) sau al împuternicitului (PJ)
-        if (cnpuri[0]) {
-          if (n.tip === 'PF' && !n.cnp) n.cnp = cnpuri[0]
-          if (n.tip === 'PJ' && !n.imputernicitCnp) n.imputernicitCnp = cnpuri[0]
-        }
-        return n
-      })
-      setCitite(gasite)
-      setStare({ text: 'Gata. Verifică datele înainte de descărcare.' })
+      setStare({ text: 'Citesc documentele…' })
+      const r = await citesteCesiune({ ...dosar, cesiune: c }, f, (m) => setStare({ text: 'Citesc ' + m }))
+      setC({ ...r.cesiune, citit: VERSIUNE_CITIRE, cititDin: r.din })
+      setStare({ text: 'Citit din: ' + r.din.join(', ') })
     } catch (e) {
-      console.error(e)
       setStare({ text: 'Nu am putut citi documentele: ' + (e instanceof Error ? e.message : 'eroare'), eroare: true })
     }
   }
 
-  function salveaza() {
-    const { formular, ...rest } = c
-    onPatch({ cesiune: { ...rest, ...(formular ? { formular } : {}), nume: c.nume.toLocaleUpperCase('ro-RO'), imputernicit: c.imputernicit.toLocaleUpperCase('ro-RO') } })
-  }
+  // La deschidere: ce e în dosar (citit deja în fundal); dacă n-a apucat, se citește acum, singur.
+  useEffect(() => {
+    if (!open) return
+    const start = cesiuneDinDosar(dosar)
+    setO({ sume: false, suma: '', factura: '', data: '' })
+    setStare(start.cititDin?.length ? { text: 'Citit din: ' + start.cititDin.join(', ') } : null)
+    void (async () => {
+      await completeazaFirma(start)
+      setC({ ...start })
+      if ((start.citit ?? 0) < VERSIUNE_CITIRE && fisiere.length && fundal?.stare !== 'citeste') {
+        await citeste(fisiere.map((x) => ({ nume: x.nume, file: x.deschide! })))
+      }
+    })()
+    // doar la deschidere
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
 
+  // când termină citirea din fundal cât e fereastra deschisă
+  useEffect(() => {
+    if (open && fundal?.stare === 'citit' && dosar.cesiune) {
+      setC((s) => ({ ...cesiuneDinDosar(dosar), ...Object.fromEntries(Object.entries(s).filter(([, v]) => v)) }) as DateCesiune)
+      setStare({ text: 'Citit din: ' + fundal.din.join(', ') })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fundal?.stare])
+
+  const harta = hartaPentru(dosar.asigurator, c.formular)
+  const set = (p: Partial<DateCesiune>) => setC((s) => ({ ...s, ...p }))
+  const PJ = c.tip === 'PJ'
   const nrAuto = (dosar.nrAutoPagubit || '').replace(/[^A-Z0-9]/gi, '').toUpperCase()
 
-  async function descarcaCC() {
-    setSeFace('cc')
-    setStare(null)
-    try {
-      const g = await import('@/lib/cereri/genereaza')
-      const { v } = valori(dosar, c, o)
-      g.descarca(await g.cesiuneDocx(c.tip, v), `CC ${nrAuto} - de semnat.docx`)
-      salveaza()
-    } catch (e) {
-      setStare({ text: 'Nu am putut face cesiunea: ' + (e instanceof Error ? e.message : 'eroare'), eroare: true })
-    } finally {
-      setSeFace('')
-    }
+  function salveaza() {
+    const { formular, ...rest } = c
+    const nume = c.nume.toLocaleUpperCase('ro-RO')
+    onPatch({ cesiune: { ...rest, ...(formular ? { formular } : {}), nume, imputernicit: c.imputernicit.toLocaleUpperCase('ro-RO') } })
+    if (PJ) void tineMinteFirma({ nume, cui: c.cui, j: c.j, adresa: c.adresa })
   }
 
-  async function descarcaCD() {
-    if (!harta) {
+  async function descarca(ce: 'cc' | 'cd') {
+    if (ce === 'cd' && !harta) {
       setStare({ text: 'Alege formularul asigurătorului.', eroare: true })
       return
     }
-    setSeFace('cd')
-    setStare(null)
+    setSeFace(ce)
     try {
       const g = await import('@/lib/cereri/genereaza')
-      const { v, tipFormular } = valori(dosar, c, o, harta)
-      g.descarca(await g.cererePdf(harta, v, tipFormular), `CD ${nrAuto} - ${harta.nume} - de semnat.pdf`)
+      if (ce === 'cc') {
+        const { v } = valori(dosar, c, o)
+        g.descarca(await g.cesiuneDocx(c.tip, v), `CC ${nrAuto} - de semnat.docx`)
+      } else {
+        const { v, tipFormular } = valori(dosar, c, o, harta)
+        g.descarca(await g.cererePdf(harta!, v, tipFormular), `CD ${nrAuto} - ${harta!.nume} - de semnat.pdf`)
+      }
       salveaza()
     } catch (e) {
-      setStare({ text: 'Nu am putut face cererea: ' + (e instanceof Error ? e.message : 'eroare'), eroare: true })
+      setStare({ text: 'Nu am putut face documentul: ' + (e instanceof Error ? e.message : 'eroare'), eroare: true })
     } finally {
       setSeFace('')
     }
   }
 
-  const PJ = c.tip === 'PJ'
+  // ---------- previzualizarea ----------
+  const [imagine, setImagine] = useState('')
+  const [paragrafe, setParagrafe] = useState<string[]>([])
+  const [seDeseneaza, setSeDeseneaza] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    let anulat = false
+    const t = setTimeout(async () => {
+      try {
+        const g = await import('@/lib/cereri/genereaza')
+        if (vedere === 'cc') {
+          const p = await g.cesiuneParagrafe(c.tip)
+          if (!anulat) setParagrafe(p)
+          return
+        }
+        if (!harta || !pdfLibDisponibil()) return
+        setSeDeseneaza(true)
+        const { v, tipFormular } = valori(dosar, c, o, harta)
+        const bytes = await g.cererePdf(harta, v, tipFormular)
+        const [img] = await pdfToImageBlobs(new File([bytes as BlobPart], 'cerere.pdf', { type: 'application/pdf' }), 1, 1.7)
+        if (anulat || !img) return
+        setImagine((vechi) => {
+          if (vechi) URL.revokeObjectURL(vechi)
+          return URL.createObjectURL(img)
+        })
+      } catch (e) {
+        console.warn('previzualizare', e)
+      } finally {
+        if (!anulat) setSeDeseneaza(false)
+      }
+    }, 450)
+    return () => {
+      anulat = true
+      clearTimeout(t)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, vedere, c, o, harta?.id])
+
+  const vCesiune = useMemo(() => valori(dosar, c, o).v, [dosar, c, o])
+  const mergiLa = (camp: string) => {
+    const el = document.getElementById('cc-' + camp)
+    if (el) {
+      el.focus()
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    } else if (['suma', 'factura', 'data'].includes(camp)) setO((s) => ({ ...s, sume: true }))
+  }
+
   const cnpRau = !!c.cnp && !cnpValid(c.cnp)
+  // la firme, după ce s-a scris denumirea: CUI/J/sediul din firmele știute
+  const cautaDupaNume = () => {
+    if (!PJ) return
+    const n = { ...c }
+    void completeazaFirma(n).then(() => setC((s) => ({ ...s, cui: s.cui || n.cui, j: s.j || n.j, adresa: s.adresa || n.adresa })))
+  }
   const camp = (k: keyof DateCesiune, label: string, extra?: { lat?: boolean; ph?: string; rau?: boolean }) => (
     <div className={cn('grid gap-1', extra?.lat && 'col-span-2')}>
       <Label htmlFor={`cc-${k}`} className="text-xs">{label}</Label>
@@ -177,77 +185,62 @@ export function CesiuneCerereModal({
         value={String(c[k] ?? '')}
         placeholder={extra?.ph}
         aria-invalid={extra?.rau || undefined}
-        onChange={(e) => set({ [k]: e.target.value } as Partial<DateCesiune>)}
+        onBlur={k === 'nume' ? cautaDupaNume : undefined}
+        onChange={(e) =>
+          set(k === 'adresa' ? { adresa: e.target.value, localitate: '', strada: '', nr: '', bl: '', sc: '', et: '', ap: '', judet: '' } : ({ [k]: e.target.value } as Partial<DateCesiune>))
+        }
       />
     </div>
   )
 
   return (
     <Dialog open={open} onOpenChange={(x) => !x && onClose()}>
-      <DialogContent faraInchidereAfara showCloseButton={false} className={cn(FEREASTRA_MARE, 'sm:max-w-[620px]')}>
+      <DialogContent faraInchidereAfara showCloseButton={false} className={cn(FEREASTRA_MARE, 'sm:max-w-[1180px]')}>
         <FereastraAntet
           titlu="Cesiune creanță și cerere de despăgubire"
           subtitlu={[afisAuto(dosar.nrAutoPagubit), dosar.marcaModel, dosar.asigurator, afisDosar(dosar) && 'dosar ' + afisDosar(dosar)].filter(Boolean).join(' · ')}
-          onClose={onClose}
+          onClose={() => {
+            salveaza()
+            onClose()
+          }}
         />
-        <div className="grid gap-5 px-5 py-4">
-          {/* Documentele dosarului */}
-          <section className="grid gap-2 rounded-xl border border-border bg-surface-2 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[13.5px] font-bold text-foreground">Citește din documentele dosarului</p>
-              <div className="flex gap-2">
+        <div className="grid gap-5 px-5 py-4 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
+          {/* Stânga: datele */}
+          <div className="grid content-start gap-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-surface-2 px-3 py-2 text-[12.5px]">
+              {fundal?.stare === 'citeste' ? (
+                <span className="inline-flex items-center gap-1.5 text-tx-2"><Loader2 className="size-3.5 animate-spin" aria-hidden="true" />Se citește în fundal: {fundal.fisier}</span>
+              ) : stare ? (
+                <span className={cn('min-w-0 flex-1', stare.eroare ? 'font-medium text-destructive' : 'text-tx-2')} role="status">{stare.text}</span>
+              ) : (
+                <span className="min-w-0 flex-1 text-tx-3">
+                  {fisiere.length ? 'Datele vin din dosar și din documentele de pe laptop.' : `Pe laptop nu e NC sau împuternicire pentru ${afisAuto(dosar.nrAutoPagubit) || 'dosar'}.`}
+                </span>
+              )}
+              <span className="ml-auto flex gap-3">
                 {fisiere.length > 0 && (
-                  <button
-                    type="button"
-                    className={BTN_PRIMAR}
-                    onClick={() => void citeste(fisiere.map((f) => ({ nume: f.nume, file: f.deschide! })))}
-                  >
-                    <FileSearch className="size-4" aria-hidden="true" />
-                    Citește ({fisiere.length})
+                  <button type="button" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline" onClick={() => void citeste(fisiere.map((x) => ({ nume: x.nume, file: x.deschide! })))}>
+                    <RefreshCw className="size-3.5" aria-hidden="true" />Recitește
                   </button>
                 )}
-                <button type="button" className={BTN_SECUNDAR} onClick={() => inputRef.current?.click()}>
-                  <FolderOpen className="size-4" aria-hidden="true" />
-                  Alege fișiere
+                <button type="button" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline" onClick={() => inputRef.current?.click()}>
+                  <FolderOpen className="size-3.5" aria-hidden="true" />Alege fișiere
                 </button>
-              </div>
+              </span>
+              <input
+                ref={inputRef}
+                type="file"
+                multiple
+                accept="application/pdf,image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const fs = [...(e.target.files ?? [])]
+                  e.target.value = ''
+                  void citeste(fs.map((f) => ({ nume: f.name, file: async () => f })))
+                }}
+              />
             </div>
-            {fisiere.length > 0 ? (
-              <ul className="grid gap-0.5 text-[12.5px] text-tx-2">
-                {fisiere.map((f) => (
-                  <li key={f.cale} className="flex items-center gap-1.5 truncate">
-                    <Laptop className="size-3.5 shrink-0 text-st-blue" aria-hidden="true" />
-                    {f.nume}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-[12.5px] text-tx-3">
-                În folderul de pe laptop nu am găsit NC, talon, CI sau împuternicire pentru {afisAuto(dosar.nrAutoPagubit) || 'acest dosar'}. Le poți alege de mână.
-              </p>
-            )}
-            {stare && <p className={cn('text-[12.5px]', stare.eroare ? 'font-medium text-destructive' : 'text-tx-2')} role="status">{stare.text}</p>}
-            {citite.length > 0 && (
-              <ul className="grid gap-0.5 text-[12px] text-tx-3">
-                {citite.map((x) => <li key={x}>{x}</li>)}
-              </ul>
-            )}
-            <input
-              ref={inputRef}
-              type="file"
-              multiple
-              accept="application/pdf,image/*"
-              className="hidden"
-              onChange={(e) => {
-                const fs = [...(e.target.files ?? [])]
-                e.target.value = ''
-                void citeste(fs.map((f) => ({ nume: f.name, file: async () => f })))
-              }}
-            />
-          </section>
 
-          {/* Cedentul */}
-          <section className="grid gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[13.5px] font-bold text-foreground">Păgubitul (cedentul)</p>
               <div className="inline-flex overflow-hidden rounded-lg border border-border-strong" role="group" aria-label="Tip păgubit">
@@ -256,7 +249,11 @@ export function CesiuneCerereModal({
                     key={t}
                     type="button"
                     aria-pressed={c.tip === t}
-                    onClick={() => set({ tip: t })}
+                    onClick={() => {
+                      const n = { ...c, tip: t }
+                      setC(n)
+                      if (t === 'PJ') void completeazaFirma(n).then(() => setC({ ...n }))
+                    }}
                     className={cn('h-9 px-3.5 text-[13px] font-bold transition-colors', c.tip === t ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-surface-hover')}
                   >
                     {t === 'PF' ? 'Persoană fizică' : 'Firmă'}
@@ -268,87 +265,131 @@ export function CesiuneCerereModal({
               {camp('nume', PJ ? 'Denumirea firmei' : 'Nume și prenume', { lat: true })}
               {PJ ? (
                 <>
-                  {camp('cui', 'CUI (cu sau fără RO, cum e scris)')}
-                  {camp('j', 'Nr. Registrul Comerțului (J)')}
+                  {camp('cui', 'CUI (cum e scris, cu/fără RO)')}
+                  {camp('j', 'Nr. Registrul Comerțului')}
                 </>
               ) : (
                 <>
                   {camp('cnp', cnpRau ? 'CNP — nu trece verificarea' : 'CNP', { rau: cnpRau })}
-                  <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-2">
+                  <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2">
                     {camp('ciSerie', 'CI seria')}
                     {camp('ciNr', 'CI nr.')}
                   </div>
                 </>
               )}
-              {camp('adresa', PJ ? 'Sediul social (rândul întreg)' : 'Domiciliul (rândul întreg)', { lat: true })}
-              <details className="col-span-2 text-[12.5px] text-tx-2">
-                <summary className="cursor-pointer select-none py-1">Adresa pe rubrici (pentru formularele care o cer așa)</summary>
-                <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
-                  {camp('localitate', 'Localitate')}
-                  {camp('strada', 'Stradă')}
-                  {camp('nr', 'Nr.')}
-                  {camp('bl', 'Bl.')}
-                  {camp('sc', 'Sc.')}
-                  {camp('et', 'Et.')}
-                  {camp('ap', 'Ap.')}
-                  {camp('judet', 'Județ / sector')}
-                </div>
-                <button type="button" className="mt-2 text-[12px] font-semibold text-primary hover:underline" onClick={() => set(imparteAdresa(c.adresa))}>
-                  Împarte din rândul întreg
-                </button>
-              </details>
+              {camp('adresa', PJ ? 'Sediul social' : 'Domiciliul', { lat: true })}
               {camp('imputernicit', 'Împuternicit (reprezentat prin)')}
               {camp('imputernicitCnp', 'CNP împuternicit')}
               {camp('dataEveniment', 'Data accidentului', { ph: 'zz.ll.aaaa' })}
               {camp('telefon', 'Telefon (opțional)')}
             </div>
-          </section>
 
-          {/* Cererea */}
-          <section className="grid gap-2.5">
-            <p className="text-[13.5px] font-bold text-foreground">Cererea de despăgubire</p>
-            <div className="grid gap-1">
-              <Label className="text-xs">Formularul asigurătorului</Label>
-              <Lista
-                aria-label="Formularul asigurătorului"
-                value={harta?.id ?? ''}
-                onChange={(x) => set({ formular: x })}
-                optiuni={HARTI.map((h) => ({ value: h.id, label: h.nume }))}
-              />
-              {!harta && <p className="text-[12px] text-st-amber-tx">Pentru {dosar.asigurator || 'acest asigurător'} nu am formular — alege-l din listă.</p>}
-            </div>
-            {PJ && (
-              <label className="flex items-start gap-2 text-[13px] text-tx-2">
-                <input type="checkbox" className="mt-0.5 size-4" checked={c.caPF || !!harta?.pjCaPF} disabled={!!harta?.pjCaPF} onChange={(e) => set({ caPF: e.target.checked })} />
-                <span>
-                  Firma apare pe cerere ca persoană fizică: denumirea la „Subsemnatul”, CUI-ul în locul CNP-ului
-                  {harta?.pjCaPF && <span className="text-tx-3"> (la {harta.nume} mereu așa)</span>}
-                </span>
-              </label>
-            )}
-            <label className="flex items-start gap-2 text-[13px] text-tx-2">
-              <input type="checkbox" className="mt-0.5 size-4" checked={o.sume} onChange={(e) => setO((s) => ({ ...s, sume: e.target.checked }))} />
-              <span>Scrie și suma, factura și data (în dosarele voastre rămân goale)</span>
-            </label>
-            {o.sume && (
-              <div className="grid grid-cols-3 gap-2">
-                <div className="grid gap-1"><Label className="text-xs">Suma (lei)</Label><Input value={o.suma} onChange={(e) => setO((s) => ({ ...s, suma: e.target.value }))} /></div>
-                <div className="grid gap-1"><Label className="text-xs">Factura RCA nr.</Label><Input value={o.factura} onChange={(e) => setO((s) => ({ ...s, factura: e.target.value }))} /></div>
-                <div className="grid gap-1"><Label className="text-xs">Data</Label><Input value={o.data} placeholder="zz.ll.aaaa" onChange={(e) => setO((s) => ({ ...s, data: e.target.value }))} /></div>
+            <div className="grid gap-2.5 border-t border-border pt-3">
+              <div className="grid gap-1">
+                <Label className="text-xs">Formularul cererii</Label>
+                <Lista aria-label="Formularul cererii" value={harta?.id ?? ''} onChange={(x) => set({ formular: x })} optiuni={HARTI.map((h) => ({ value: h.id, label: h.nume }))} />
+                {!harta && <p className="text-[12px] text-st-amber-tx">Pentru {dosar.asigurator || 'acest asigurător'} nu am formular — alege-l din listă.</p>}
               </div>
-            )}
-          </section>
+              {PJ && (
+                <label className="flex items-start gap-2 text-[13px] text-tx-2">
+                  <input type="checkbox" className="mt-0.5 size-4" checked={c.caPF || !!harta?.pjCaPF} disabled={!!harta?.pjCaPF} onChange={(e) => set({ caPF: e.target.checked })} />
+                  <span>
+                    Pe cerere firma apare ca persoană fizică (denumirea la „Subsemnatul”, CUI-ul în locul CNP-ului)
+                    {harta?.pjCaPF && <span className="text-tx-3"> — la {harta.nume} mereu așa</span>}
+                  </span>
+                </label>
+              )}
+              <label className="flex items-start gap-2 text-[13px] text-tx-2">
+                <input type="checkbox" className="mt-0.5 size-4" checked={o.sume} onChange={(e) => setO((s) => ({ ...s, sume: e.target.checked }))} />
+                <span>Scrie și suma, factura și data (în dosarele voastre rămân goale)</span>
+              </label>
+              {o.sume && (
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="grid gap-1"><Label htmlFor="cc-suma" className="text-xs">Suma (lei)</Label><Input id="cc-suma" value={o.suma} onChange={(e) => setO((s) => ({ ...s, suma: e.target.value }))} /></div>
+                  <div className="grid gap-1"><Label htmlFor="cc-factura" className="text-xs">Factura RCA nr.</Label><Input id="cc-factura" value={o.factura} onChange={(e) => setO((s) => ({ ...s, factura: e.target.value }))} /></div>
+                  <div className="grid gap-1"><Label htmlFor="cc-data" className="text-xs">Data</Label><Input id="cc-data" value={o.data} placeholder="zz.ll.aaaa" onChange={(e) => setO((s) => ({ ...s, data: e.target.value }))} /></div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Dreapta: documentul, cum iese */}
+          <div className="grid content-start gap-2 lg:sticky lg:top-[76px]">
+            <div className="flex items-center gap-2">
+              <div className="inline-flex overflow-hidden rounded-lg border border-border-strong" role="tablist" aria-label="Previzualizare">
+                {([['cd', 'Cerere' + (harta ? ' · ' + harta.nume : '')], ['cc', 'Cesiune']] as const).map(([k, et]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={vedere === k}
+                    onClick={() => setVedere(k)}
+                    className={cn('h-9 px-3.5 text-[13px] font-bold transition-colors', vedere === k ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-surface-hover')}
+                  >
+                    {et}
+                  </button>
+                ))}
+              </div>
+              {seDeseneaza && <Loader2 className="size-4 animate-spin text-tx-3" aria-label="Se actualizează" />}
+            </div>
+            <div className="max-h-[68vh] overflow-auto rounded-lg border border-border bg-white">
+              {vedere === 'cd' ? (
+                imagine ? (
+                  <img src={imagine} alt={'Cererea ' + (harta?.nume ?? '') + ' completată'} className="block w-full" />
+                ) : (
+                  <p className="p-6 text-[13px] text-neutral-600">{harta ? (pdfLibDisponibil() ? 'Se pregătește formularul…' : 'Previzualizarea nu e disponibilă aici; descărcarea merge.') : 'Alege formularul asigurătorului.'}</p>
+                )
+              ) : (
+                <div className="px-8 py-7 font-serif text-[13px] leading-relaxed text-neutral-900">
+                  {paragrafe.map((p, i) =>
+                    i === 0 ? (
+                      <h3 key={i} className="mb-3 text-center text-[15px] font-bold">{p}</h3>
+                    ) : (
+                      <p key={i} className="mb-2 text-justify">
+                        {p.split(/(\{\w+\})/).map((b, j) => {
+                          const m = b.match(/^\{(\w+)\}$/)
+                          if (!m) return <span key={j}>{b}</span>
+                          const val = String(vCesiune[m[1]] ?? '').trim()
+                          if (val) return <mark key={j} className="rounded-sm bg-emerald-100 px-0.5 font-semibold text-emerald-900">{val}</mark>
+                          const camp = CAMP_PENTRU[m[1]]
+                          const sume = ['suma', 'suma_debit', 'factura_nr', 'data'].includes(m[1])
+                          return (
+                            <button
+                              key={j}
+                              type="button"
+                              onClick={() => camp && mergiLa(camp)}
+                              title={camp ? 'Completează' : 'Se completează din dosar (Editează)'}
+                              className={cn('rounded-sm px-0.5', sume ? 'text-neutral-400' : 'bg-red-50 text-red-700 underline decoration-dotted')}
+                            >
+                              ……{sume ? '' : ' ' + (DIN_DOSAR[m[1]] ?? (camp || m[1]))}
+                            </button>
+                          )
+                        })}
+                      </p>
+                    ),
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
         <FereastraSubsol className="flex-wrap">
-          <button type="button" className={BTN_SECUNDAR} onClick={() => { salveaza(); onClose() }}>
+          <button
+            type="button"
+            className={BTN_SECUNDAR}
+            onClick={() => {
+              salveaza()
+              onClose()
+            }}
+          >
             Salvează și închide
           </button>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={BTN_SECUNDAR} disabled={!!seFace} onClick={() => void descarcaCC()}>
+            <button type="button" className={BTN_SECUNDAR} disabled={!!seFace} onClick={() => void descarca('cc')}>
               <Download className="size-4" aria-hidden="true" />
               {seFace === 'cc' ? 'Se face…' : 'Cesiune (.docx)'}
             </button>
-            <button type="button" className={BTN_PRIMAR} disabled={!!seFace} onClick={() => void descarcaCD()}>
+            <button type="button" className={BTN_PRIMAR} disabled={!!seFace} onClick={() => void descarca('cd')}>
               <Download className="size-4" aria-hidden="true" />
               {seFace === 'cd' ? 'Se face…' : 'Cerere (.pdf)'}
             </button>
