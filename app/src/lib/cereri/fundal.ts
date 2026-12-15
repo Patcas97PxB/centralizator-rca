@@ -51,11 +51,15 @@ export async function citesteCesiune(
   d: Dosar,
   fisiere: { nume: string; file: () => Promise<File> }[],
   onProgres?: (m: string) => void,
-): Promise<{ cesiune: DateCesiune; proprietar: string; din: string[] }> {
+  /** În fundal: doar PDF-urile cu text (rapid). Pozele și scanările (OCR, greu pentru laptop) se citesc
+   *  abia când se deschide fereastra dosarului. */
+  doarText = false,
+): Promise<{ cesiune: DateCesiune; proprietar: string; din: string[]; sarite: number }> {
   const c: DateCesiune = { ...CESIUNE_GOALA, ...(d.cesiune ?? {}) }
   let proprietar = ''
   const cnpuri: string[] = []
   const din: string[] = []
+  let sarite = 0
   const pune = <K extends keyof DateCesiune>(k: K, v: DateCesiune[K] | undefined) => {
     if (v && !c[k]) c[k] = v
   }
@@ -67,6 +71,10 @@ export async function citesteCesiune(
     if (estePdf(fisier) && pdfLibDisponibil()) {
       const text = await readPdfTextRanduri(fisier)
       if (text.replace(/\s/g, '').length > 80) r = { text, extras: extractFromText(text) }
+    }
+    if (!r && doarText) {
+      sarite++
+      continue
     }
     r ??= await citesteDocument([fisier], (m) => onProgres?.(`${x.nume}: ${m}`))
     const g = extrageDinText(r.text)
@@ -93,7 +101,7 @@ export async function citesteCesiune(
     else pune('imputernicitCnp', cnpuri[0])
   }
   await completeazaFirma(c)
-  return { cesiune: c, proprietar, din }
+  return { cesiune: c, proprietar, din, sarite }
 }
 
 /** La firme: CUI, J și sediul din firmele știute, unde lipsesc. */
@@ -107,6 +115,7 @@ export async function completeazaFirma(c: DateCesiune) {
 }
 
 const incercate = new Set<string>()
+const asteapta = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const deCitit = (d: Dosar) => d.status !== 'finalizat' && (d.cesiune?.citit ?? 0) < VERSIUNE_CITIRE
 
 /** Rulează în DosareProvider: după fiecare citire a folderului, citește pe rând NC-urile dosarelor în lucru. */
@@ -133,11 +142,20 @@ export function useCitireCesiuneLaptop(dosare: Dosar[], salveaza: (d: Dosar) => 
         const d = ultimele.current.find((x) => x.id === id)
         if (!d || !deCitit(d)) continue
         try {
+          // nu ține laptopul ocupat: câte un dosar, cu pauză, și doar cât fila e deschisă
+          while (document.hidden) await asteapta(2000)
+          await asteapta(1500)
           const r = await citesteCesiune(
             d,
             f.map((x) => ({ nume: x.nume, file: x.deschide! })),
             (m) => seteaza(id, { stare: 'citeste', fisier: m }),
+            true,
           )
+          if (!r.din.length) {
+            // doar scanări/poze: rămân pentru când se deschide fereastra (dar firma se poate completa deja)
+            stari.delete(id)
+            continue
+          }
           const acum = ultimele.current.find((x) => x.id === id) ?? d
           await salveaza({
             ...acum,

@@ -12,10 +12,24 @@ import type { TipCedent } from './date'
 const pdfuri = import.meta.glob('./formulare/*.pdf', { query: '?url', import: 'default', eager: true }) as Record<string, string>
 const docxuri = import.meta.glob('./formulare/*.docx', { query: '?url', import: 'default', eager: true }) as Record<string, string>
 
+// formularele și fontul se descarcă o singură dată (previzualizarea le folosește la fiecare schimbare)
+const incarcate = new Map<string, Promise<ArrayBuffer>>()
 async function octeti(url: string): Promise<ArrayBuffer> {
-  const r = await fetch(url)
-  if (!r.ok) throw new Error('Nu am putut încărca ' + url.split('/').pop() + ' (' + r.status + ').')
-  return r.arrayBuffer()
+  if (!incarcate.has(url)) {
+    incarcate.set(
+      url,
+      fetch(url).then((r) => {
+        if (!r.ok) throw new Error('Nu am putut încărca ' + url.split('/').pop() + ' (' + r.status + ').')
+        return r.arrayBuffer()
+      }),
+    )
+  }
+  try {
+    return (await incarcate.get(url)!).slice(0)
+  } catch (e) {
+    incarcate.delete(url)
+    throw e
+  }
 }
 
 // Arimo vine în două bucăți: „latin” (și â, î) și „latin-ext” (ă, ș, ț…) — ca la Documentul intrare/ieșire.

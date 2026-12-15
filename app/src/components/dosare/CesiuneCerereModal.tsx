@@ -142,7 +142,7 @@ export function CesiuneCerereModal({
         setSeDeseneaza(true)
         const { v, tipFormular } = valori(dosar, c, o, harta)
         const bytes = await g.cererePdf(harta, v, tipFormular)
-        const [img] = await pdfToImageBlobs(new File([bytes as BlobPart], 'cerere.pdf', { type: 'application/pdf' }), 1, 1.7)
+        const [img] = await pdfToImageBlobs(new File([bytes as BlobPart], 'cerere.pdf', { type: 'application/pdf' }), 1, 1.3)
         if (anulat || !img) return
         setImagine((vechi) => {
           if (vechi) URL.revokeObjectURL(vechi)
@@ -153,7 +153,7 @@ export function CesiuneCerereModal({
       } finally {
         if (!anulat) setSeDeseneaza(false)
       }
-    }, 450)
+    }, 900)
     return () => {
       anulat = true
       clearTimeout(t)
