@@ -78,6 +78,8 @@ export interface Dosar {
   endManual?: boolean
   /** Proprietarul auto păgubit, așa cum apare pe NC/PV (citit la PRELUARE DATE sau scris de mână). */
   proprietarPagubit?: string
+  /** Datele cedentului pentru cesiunea de creanță și cererea de despăgubire (15.12.2026; fără migrare). */
+  cesiune?: Partial<import('./cereri/date').DateCesiune>
   /** Tipul dosarului pentru autoînlocuire (procedura din 14.12.2026). Lipsă = neconfirmat (se propune din nr. dosar). */
   tipDosar?: TipDosar
   /** Tipul propus din nr. dosar întreg, ținut înainte ca numărul să fie tăiat după procedură (ex. Omniasig „CA/…” = Casco). */

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Bell, BellOff, Check, Coins, Copy, FileText, FolderOpen, ImageIcon, Mail, Pencil, Undo2, X } from 'lucide-react'
+import { AlertTriangle, Bell, BellOff, Check, Coins, Copy, FileSignature, FileText, FolderOpen, ImageIcon, Mail, Pencil, Undo2, X } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { imagineMasina, POZA_NECUNOSCUTA } from '@/lib/cars'
 import { cheiLocale, prenume, undeEDocumentul, useFolderLocal } from '@/lib/folder-local'
@@ -14,6 +14,7 @@ import { ReminderModal } from './ReminderModal'
 import { DocIntrareIesireModal } from './DocIntrareIesireModal'
 import { VerificareTarif } from '@/components/unelte/VerificareTarif'
 import { CreareMail } from '@/components/unelte/CreareMail'
+import { CesiuneCerereModal } from './CesiuneCerereModal'
 import { majuscule } from '@/lib/majuscule'
 import { AdaugaDevizPanou } from './AdaugaDevizPanou'
 import { TipDosarAlegere } from './TipDosarAlegere'
@@ -101,7 +102,7 @@ export function DosarPanou({
   const [reminderDeschis, setReminderDeschis] = useState(false)
   // uneltele deschise direct pe dosarul ăsta (cerut 06.11.2026)
   const [deConfirmat, setDeConfirmat] = useState<string[] | null>(null)
-  const [unealta, setUnealta] = useState<'tarif' | 'docii' | 'mail' | null>(null)
+  const [unealta, setUnealta] = useState<'tarif' | 'docii' | 'mail' | 'cesiune' | null>(null)
   const [blocat, setBlocat] = useState<string | null>(null)
   useEffect(() => setBlocat(null), [dosar?.id])
   // Observațiile (câmpul Note) se scriu direct aici; se salvează la ieșirea din câmp, cu MAJUSCULE ca în formular.
@@ -410,6 +411,15 @@ export function DosarPanou({
                 {eticheta}
               </button>
             ))}
+            {/* Cesiune + cerere de despăgubire (cerut 15.12.2026), completate din dosar și din documentele de pe laptop */}
+            <button
+              type="button"
+              onClick={() => setUnealta('cesiune')}
+              className="col-span-3 flex h-11 items-center justify-center gap-2 rounded-lg border border-border-strong px-2 text-[12.5px] font-semibold text-foreground transition-colors hover:bg-surface-hover"
+            >
+              <FileSignature className="size-4 text-tx-2" aria-hidden="true" />
+              Cesiune creanță + Cerere despăgubire
+            </button>
           </div>
         </div>
 
@@ -453,6 +463,7 @@ export function DosarPanou({
           }}
         />
         <CreareMail open={unealta === 'mail'} onClose={() => setUnealta(null)} dosarInitial={dosar.id} />
+        <CesiuneCerereModal dosar={dosar} open={unealta === 'cesiune'} onClose={() => setUnealta(null)} onPatch={(p) => onPatch(dosar.id, p)} />
       </SheetContent>
     </Sheet>
   )

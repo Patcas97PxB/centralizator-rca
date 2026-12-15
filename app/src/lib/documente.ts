@@ -82,14 +82,16 @@ export function detectAllDocLabels(nume: string): string[] {
   const ABBR: Record<string, string> = { CC: 'cesiune', CD: 'cerere_despagubire', PV: 'pv_predare', NC: 'nc' }
   // „PV poliție” e procesul-verbal al poliției (amiabila), nu PV-ul de predare
   const pvPolitie = /pv.*politie/.test(nLower)
-  tokens.forEach((t) => { if (ABBR[t] && !(t === 'PV' && pvPolitie)) found.add(ABBR[t]) })
+  // „CC/CD … - de semnat” = generate de aplicație, încă nesemnate → nu contează ca prezente
+  const deSemnat = /de semnat/.test(nLower)
+  tokens.forEach((t) => { if (ABBR[t] && !(t === 'PV' && pvPolitie) && !(deSemnat && (t === 'CC' || t === 'CD'))) found.add(ABBR[t]) })
   if (/\bnc\d*\b|nota.*constat|constatare/.test(nLower)) found.add('nc')
   if (/deviz/.test(nLower)) found.add('deviz')
   if (/rca.*vinovat|vinovat.*rca/.test(nLower)) found.add('doc_vinovat')
   if (/rca.*pagubit|pagubit.*rca/.test(nLower)) found.add('doc_pagubit')
   if (/amiabil|pv.*politie|politie/.test(nLower)) found.add('amiabila')
-  if (/cesiune/.test(nLower)) found.add('cesiune')
-  if (/cerere.*despagub/.test(nLower)) found.add('cerere_despagubire')
+  if (/cesiune/.test(nLower) && !deSemnat) found.add('cesiune')
+  if (/cerere.*despagub/.test(nLower) && !deSemnat) found.add('cerere_despagubire')
   if (/pv.*predare|predare.*primire|predare.*preluare|(proces.*verbal)(?!.*politie)/.test(nLower)) found.add('pv_predare')
   if (/contract/.test(nLower)) found.add('contract')
   // „… - de semnat” = documentul generat de aplicație, încă nesemnat de service → nu contează ca prezent

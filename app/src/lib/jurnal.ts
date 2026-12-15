@@ -21,6 +21,7 @@ const MAX_JURNAL = 15
 const IGNORATE = new Set(['updatedAt', 'laptopuri', 'jurnal', 'clientCititV', 'categoriiFolder', 'endManual', 'contractIncarcatDe', 'tipPropus'])
 
 const ETICHETE: Record<string, string> = {
+  cesiune: 'datele pentru cesiune/cerere',
   nrDosar: 'nr. dosar',
   nrRezervare: 'nr. rezervare',
   nrAutoPagubit: 'nr. auto păgubit',
