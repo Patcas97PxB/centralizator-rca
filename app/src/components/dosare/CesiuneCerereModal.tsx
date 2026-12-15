@@ -28,7 +28,27 @@ const CAMP_PENTRU: Record<string, string> = {
   cedent_nume: 'nume', cedent_adresa: 'adresa', cedent_cnp: 'cnp', cedent_cui: 'cui', cedent_j: 'j', reprezentant: 'imputernicit',
   suma: 'suma', suma_debit: 'suma', factura_nr: 'factura', data: 'data',
 }
-const DIN_DOSAR: Record<string, string> = { debitor: 'asigurătorul', marca: 'marca', model: 'modelul', nr_auto: 'nr. auto', dosar_nr: 'nr. dosar' }
+/** Câmpul din stânga pentru fiecare loc din cerere (cheile din lib/cereri/harti.ts). */
+function campCerere(k: string, PJ: boolean, caPF: boolean): string | null {
+  if (/^(dosar_nr|dosar_nr_hdr|nr_auto|marca|model|marca_model|vehicul|vehicul_scurt|bun_avariat|vin|iban|banca|titular)$/.test(k)) return null
+  if (/^(suma|suma_litere)$/.test(k)) return 'suma'
+  if (k === 'factura_nr') return 'factura'
+  if (/^(data|loc_data|azi_)/.test(k)) return 'data'
+  if (/^(data_eveniment|ev_)/.test(k)) return 'dataEveniment'
+  if (/^(adresa|adr_)/.test(k)) return 'adresa'
+  if (k === 'reprezentant') return 'imputernicit'
+  if (k === 'ci_serie') return 'ciSerie'
+  if (k === 'ci_nr') return 'ciNr'
+  if (k === 'telefon' || k === 'email') return 'telefon'
+  if (k === 'pagubit' || k === 'firma') return 'nume'
+  if (k === 'semnatar' || k === 'nume_clar') return PJ && !caPF ? 'imputernicit' : 'nume'
+  if (k === 'cod_semnatar' || k === 'cnp_gp') return PJ ? (caPF && k === 'cod_semnatar' ? 'cui' : 'imputernicitCnp') : 'cnp'
+  if (/^(cod|cod_box|cnp|cui)$/.test(k)) return PJ ? 'cui' : 'cnp'
+  return null
+}
+const SCALA = 1.3
+
+const DIN_DOSAR: Record<string, string> = { debitor: 'asigurătorul', marca: 'marca', model: 'modelul', nr_auto: 'nr. auto', dosar_nr: 'nr. dosar', dosar_nr_hdr: 'nr. dosar', marca_model: 'marca și modelul', vehicul: 'vehiculul', vehicul_scurt: 'vehiculul', bun_avariat: 'bunul avariat', vin: 'seria de șasiu' }
 
 export function CesiuneCerereModal({
   dosar,
@@ -125,6 +145,8 @@ export function CesiuneCerereModal({
 
   // ---------- previzualizarea ----------
   const [imagine, setImagine] = useState('')
+  const [pagina, setPagina] = useState<{ w: number; h: number } | null>(null)
+  const [nota, setNota] = useState('')
   const [paragrafe, setParagrafe] = useState<string[]>([])
   const [seDeseneaza, setSeDeseneaza] = useState(false)
   useEffect(() => {
@@ -142,7 +164,7 @@ export function CesiuneCerereModal({
         setSeDeseneaza(true)
         const { v, tipFormular } = valori(dosar, c, o, harta)
         const bytes = await g.cererePdf(harta, v, tipFormular)
-        const [img] = await pdfToImageBlobs(new File([bytes as BlobPart], 'cerere.pdf', { type: 'application/pdf' }), 1, 1.3)
+        const [img] = await pdfToImageBlobs(new File([bytes as BlobPart], 'cerere.pdf', { type: 'application/pdf' }), 1, SCALA)
         if (anulat || !img) return
         setImagine((vechi) => {
           if (vechi) URL.revokeObjectURL(vechi)
@@ -162,7 +184,14 @@ export function CesiuneCerereModal({
   }, [open, vedere, c, o, harta?.id])
 
   const vCesiune = useMemo(() => valori(dosar, c, o).v, [dosar, c, o])
+  const tipFormular = useMemo(() => (harta ? valori(dosar, c, o, harta).tipFormular : c.tip), [dosar, c, o, harta])
   const mergiLa = (camp: string) => {
+    setNota('')
+    if (['suma', 'factura', 'data'].includes(camp) && !o.sume) {
+      setO((s) => ({ ...s, sume: true }))
+      setTimeout(() => mergiLa(camp), 50)
+      return
+    }
     const el = document.getElementById('cc-' + camp)
     if (el) {
       el.focus()
@@ -331,11 +360,43 @@ export function CesiuneCerereModal({
                 ))}
               </div>
               {seDeseneaza && <Loader2 className="size-4 animate-spin text-tx-3" aria-label="Se actualizează" />}
+              <span className="min-w-0 truncate text-[12px] text-tx-3">{nota || 'Click pe un rând din document te duce la câmpul lui.'}</span>
             </div>
             <div className="max-h-[68vh] overflow-auto rounded-lg border border-border bg-white">
               {vedere === 'cd' ? (
                 imagine ? (
-                  <img src={imagine} alt={'Cererea ' + (harta?.nume ?? '') + ' completată'} className="block w-full" />
+                  <div className="relative">
+                    <img
+                      src={imagine}
+                      alt={'Cererea ' + (harta?.nume ?? '') + ' completată'}
+                      className="block w-full"
+                      onLoad={(e) => setPagina({ w: e.currentTarget.naturalWidth / SCALA, h: e.currentTarget.naturalHeight / SCALA })}
+                    />
+                    {/* căsuțele care se completează: click → câmpul lor din stânga (cerut 15.12.2026) */}
+                    {pagina &&
+                      harta?.campuri.map((k, i) => {
+                        const cheie = k.t ?? k.b
+                        if (!cheie || (k.only && k.only !== tipFormular)) return null
+                        const camp = campCerere(cheie, PJ, c.caPF || !!harta.pjCaPF)
+                        const lat = k.b ? k.step! * k.n! : (k.w ?? 80)
+                        const inalt = (k.s ?? 10) + 5
+                        return (
+                          <button
+                            key={i}
+                            type="button"
+                            title={camp ? 'Completează aici' : 'Vine din dosar — se schimbă din Editează'}
+                            onClick={() => (camp ? mergiLa(camp) : setNota('Câmpul „' + (DIN_DOSAR[cheie] ?? cheie.replace(/_/g, ' ')) + '” vine din dosar — se schimbă din Editează.'))}
+                            className="absolute rounded-[3px] outline-none ring-primary/70 transition-colors hover:bg-primary/15 hover:ring-2 focus-visible:ring-2"
+                            style={{
+                              left: (k.x! / pagina.w) * 100 + '%',
+                              top: ((k.y! - inalt + 3) / pagina.h) * 100 + '%',
+                              width: (lat / pagina.w) * 100 + '%',
+                              height: (inalt / pagina.h) * 100 + '%',
+                            }}
+                          />
+                        )
+                      })}
+                  </div>
                 ) : (
                   <p className="p-6 text-[13px] text-neutral-600">{harta ? (pdfLibDisponibil() ? 'Se pregătește formularul…' : 'Previzualizarea nu e disponibilă aici; descărcarea merge.') : 'Alege formularul asigurătorului.'}</p>
                 )
