@@ -276,7 +276,8 @@ export function CesiuneCerereModal({
   async function cautaCuiJ() {
     const f = await cautaFirma(c.nume)
     if (f && f.cui && f.j) {
-      setC((s) => ({ ...s, cui: f.cui || s.cui, j: f.j || s.j, adresa: s.adresa || f.adresa || '' }))
+      // sediul social al firmei (ONRC) înlocuiește adresa citită din NC
+      setC((s) => ({ ...s, cui: f.cui || s.cui, j: f.j || s.j, adresa: f.adresa || s.adresa }))
       setFirmaCautare('gasit')
     } else setFirmaCautare('negasit')
   }
@@ -298,7 +299,7 @@ export function CesiuneCerereModal({
       setNota('Nu am găsit CUI sau J în textul lipit.')
       return
     }
-    setC((s) => ({ ...s, cui: n.cui || s.cui, j: n.j || s.j, adresa: s.adresa || n.adresa }))
+    setC((s) => ({ ...s, cui: n.cui || s.cui, j: n.j || s.j, adresa: n.adresa || s.adresa }))
     void tineMinteFirma({ nume: c.nume.toLocaleUpperCase('ro-RO'), ...n })
     setTextFirma('')
     setFirmaCautare('gasit')
@@ -408,9 +409,13 @@ export function CesiuneCerereModal({
                     <div className="flex flex-wrap items-center gap-2">
                       <button type="button" className={BTN_SECUNDAR} disabled={!c.nume.trim()} onClick={() => void cautaCuiJ()}>
                         <Search className="size-4" aria-hidden="true" />
-                        Caută CUI și J
+                        Preluare date
                       </button>
-                      {firmaCautare === 'gasit' && <span className="text-[12.5px] text-st-green-tx">Completat.</span>}
+                      {firmaCautare === 'gasit' ? (
+                        <span className="text-[12.5px] text-st-green-tx">CUI, J și sediul completate.</span>
+                      ) : (
+                        <span className="text-[12px] text-tx-3">CUI, J și sediul firmei</span>
+                      )}
                     </div>
                     {firmaCautare === 'negasit' && (
                       <div className="grid gap-2 rounded-lg border border-border bg-surface-2 p-3 text-[12.5px] text-tx-2">
@@ -434,7 +439,7 @@ export function CesiuneCerereModal({
                           className="min-h-20 w-full rounded-md border border-contur-camp bg-card px-2.5 py-2 text-[13px] text-foreground"
                         />
                         <button type="button" className={cn(BTN_PRIMAR, 'w-fit')} disabled={!textFirma.trim()} onClick={extrageDinTextFirma}>
-                          Extrage CUI, J și sediu
+                          Preia CUI, J și sediul
                         </button>
                       </div>
                     )}
