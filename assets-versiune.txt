@@ -10,6 +10,7 @@ a5-CmzsV6ya.png
 a5-NKaOrE9b.png
 a6-D0F5nl9N.png
 a6-DKfWn_nO.png
+allianz-DIQN2w_R.pdf
 arimo-latin-400-normal-Cd1L7MI3.woff
 arimo-latin-700-normal-x_huS3KV.woff
 arimo-latin-ext-400-normal-CuyoxgRm.woff
@@ -21,8 +22,10 @@ arkana-1R1i1U7L.png
 arkana-DAfdcizD.png
 arona-BGNFL7Om.png
 arona-D9QVlGgn.png
+asirom-DLwBqrCp.pdf
 ateca-CZYwGKce.png
 ateca-I5UApPYj.png
+axeria-7CSybll7.pdf
 bigster-CEOmr935.png
 bigster-DjwYqbTf.png
 bmw 3-9s_Q6QGr.png
@@ -35,6 +38,8 @@ c3-BEZSmFEk.png
 c3-DWM0xIXB.png
 ceed-D0ifVQoT.png
 ceed-DzMoUlqm.png
+cesiune-pf-DXELu43l.docx
+cesiune-pj-DnGD2-oS.docx
 ch-r-B2_VxcWo.png
 ch-r-BXDbECs4.png
 corolla-DNCc8NzB.png
@@ -49,6 +54,7 @@ e2008-BmTrVYYK.png
 e2008-C5keBZU6.png
 e208-Cm3UXyaY.png
 e208-DJDwiveZ.png
+eazy-Drw7UiSH.pdf
 elantra-C7JneZkH.png
 elantra-yUv-Hxb7.png
 esearch-ocr-BxTDOroP.js
@@ -63,18 +69,23 @@ focus-KtegEvXG.png
 focus-rZaRRwqD.png
 formentor-B_lITnDu.png
 formentor-D15AlDA3.png
+generali-1EjAgg4I.pdf
+genereaza-Dn_9D53F.js
 glc-Cq2ZWpMY.png
 glc-iD6r9LUb.png
 gle-BVP2XBBz.png
 gle-BoooTfAg.png
 golf-B_M6ty5b.png
 golf-CTpmyUMQ.png
+grawe-C15N_t3c.pdf
+groupama-Djq4D4q7.pdf
+hellas-CW969MNN.pdf
 hilux-BH9BiiqQ.png
 hilux-u-2Cq3H3.png
 i20-BO6YWlCD.png
 i20-DI4f3vV9.png
-index-BvieZxgE.js
-index-CsFdpZyR.css
+index-CUSmqtt4.js
+index-DiHebkSX.css
 jogger-Chqhxk-R.png
 jogger-D0twqGDW.png
 kuga-CErbnjpY.png
@@ -89,6 +100,8 @@ necunoscut-BVDz2QjF.png
 necunoscut-DzM0_8S2.png
 octavia-DPC1tZsp.png
 octavia-DWYG_xAX.png
+omniasig-BPYXKqNn.pdf
+omniasig-aa-Dt5fLYvm.pdf
 ort-wasm-simd-threaded.jsep-MDYUKy93.wasm
 ort.bundle.min-BgFvgNGR.js
 passat-B0kGf0DG.png
@@ -116,6 +129,7 @@ tiguan-B5GqUtFS.png
 tiguan-CgJdOwv3.png
 touareg-C9WGioO5.png
 touareg-Dl08jeSI.png
+vig-cAOy8yaZ.pdf
 x3-B2teK5Jd.png
 x3-DtVgNKjF.png
 x5-B04cPjBT.png
