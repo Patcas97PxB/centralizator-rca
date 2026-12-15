@@ -314,3 +314,8 @@ html[data-tur-fereastra] [data-slot=dialog-content] { left: calc(50% - var(--tur
 :root[data-theme='light'] .poza-masina {
   filter: drop-shadow(0 0 1px rgb(15 23 42 / 0.55)) drop-shadow(0 2px 3px rgb(15 23 42 / 0.18));
 }
+
+/* Stratul de text peste documentele scanate (CesiuneCerereModal → StratText): invizibil, dar selectabil */
+.strat-text { line-height: 1; user-select: text; -webkit-user-select: text; }
+.strat-text span { position: absolute; white-space: pre; color: transparent; transform-origin: 0 0; cursor: text; }
+.strat-text ::selection { background: rgb(37 99 235 / 0.35); color: transparent; }
