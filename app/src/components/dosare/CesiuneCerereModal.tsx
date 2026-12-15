@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Download, FolderOpen, Loader2, RefreshCw } from 'lucide-react'
+import { Download, FilePlus2, Loader2, Minus, Plus, RefreshCw } from 'lucide-react'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Lista } from '@/components/ui/lista'
 import { BTN_PRIMAR, BTN_SECUNDAR, FEREASTRA_MARE, FereastraAntet, FereastraSubsol } from '@/components/ui/fereastra'
-import { fisiereLocale, useFolderLocal } from '@/lib/folder-local'
+import { fisiereLocale, useFolderLocal, type FisierLocal } from '@/lib/folder-local'
 import { pdfLibDisponibil, pdfToImageBlobs } from '@/lib/pdf-ocr'
 import { afisAuto, afisDosar } from '@/lib/referinta-wme'
 import { HARTI } from '@/lib/cereri/harti'
@@ -48,6 +48,31 @@ function campCerere(k: string, PJ: boolean, caPF: boolean): string | null {
 }
 const SCALA = 1.3
 
+// Documentele dosarului afișate în fereastră (varianta aleasă 15.12.2026 în locul citirii automate, care
+// nu găsea proprietarul: „trebuie să mut de pe un fișier pe altul”): NC, talon/CI, amiabilă, împuterniciri…
+// — fără deviz, contract, PV, CC/CD.
+const FARA = ['deviz', 'contract', 'pv_predare', 'intrare_iesire', 'cesiune', 'cerere_despagubire']
+const ORDINE = ['nc', 'doc_pagubit', 'amiabila', '', 'doc_vinovat']
+function documenteDosar(f: FisierLocal[]): FisierLocal[] {
+  const ok = f.filter((x) => x.deschide && !/de semnat/i.test(x.nume) && !x.chei.some((k) => FARA.includes(k)) && /\.(pdf|jpe?g|png|webp|gif|bmp)$/i.test(x.nume))
+  const loc = (x: FisierLocal) => {
+    const i = ORDINE.findIndex((k) => k && x.chei.includes(k))
+    return i === -1 ? 3 : i
+  }
+  return ok.sort((a, b) => loc(a) - loc(b))
+}
+function etichetaDoc(x: { nume: string; chei?: string[] }): string {
+  const n = x.nume.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  if (x.chei?.includes('nc')) return 'NC'
+  if (/talon|certificat.*inmatric/.test(n)) return 'Talon'
+  if (/buletin|\bci\b|identitate/.test(n)) return 'CI'
+  if (/imputern|procura|delegat/.test(n)) return 'Împuternicire'
+  if (x.chei?.includes('amiabila')) return 'Amiabilă'
+  if (x.chei?.includes('doc_vinovat')) return 'Vinovat'
+  if (x.chei?.includes('doc_pagubit')) return 'Acte păgubit'
+  return x.nume.replace(/\.[^.]+$/, '').slice(0, 18)
+}
+
 const DIN_DOSAR: Record<string, string> = { debitor: 'asigurătorul', marca: 'marca', model: 'modelul', nr_auto: 'nr. auto', dosar_nr: 'nr. dosar', dosar_nr_hdr: 'nr. dosar', marca_model: 'marca și modelul', vehicul: 'vehiculul', vehicul_scurt: 'vehiculul', bun_avariat: 'bunul avariat', vin: 'seria de șasiu' }
 
 export function CesiuneCerereModal({
@@ -65,10 +90,20 @@ export function CesiuneCerereModal({
   const [o, setO] = useState<Optiuni>({ sume: false, suma: '', factura: '', data: '' })
   const [stare, setStare] = useState<Stare>(null)
   const [seFace, setSeFace] = useState<'' | 'cc' | 'cd'>('')
-  const [vedere, setVedere] = useState<'cd' | 'cc'>('cd')
+  const [vedere, setVedere] = useState<string>('cd')
+  const [adaugate, setAdaugate] = useState<{ nume: string; file: File }[]>([])
+  const [zoom, setZoom] = useState(100)
+  const [pagini, setPagini] = useState<Record<string, string[] | 'eroare'>>({})
   const inputRef = useRef<HTMLInputElement>(null)
   const folder = useFolderLocal()
   const fisiere = useMemo(() => fisiereDeCitit(fisiereLocale(folder, dosar)), [folder, dosar])
+  const documente = useMemo(
+    () => [
+      ...documenteDosar(fisiereLocale(folder, dosar)).map((x) => ({ cheie: 'doc:' + x.cale, nume: x.nume, eticheta: etichetaDoc(x), deschide: x.deschide! })),
+      ...adaugate.map((x, i) => ({ cheie: 'ales:' + i, nume: x.nume, eticheta: etichetaDoc(x), deschide: async () => x.file })),
+    ],
+    [folder, dosar, adaugate],
+  )
   const fundal = useStareCitireCesiune(dosar.id)
 
   async function citeste(f: { nume: string; file: () => Promise<File> }[]) {
@@ -87,6 +122,8 @@ export function CesiuneCerereModal({
     if (!open) return
     const start = cesiuneDinDosar(dosar)
     setO({ sume: false, suma: '', factura: '', data: '' })
+    setAdaugate([])
+    setVedere(documente[0]?.cheie ?? 'cd')
     setStare(start.cititDin?.length ? { text: 'Citit din: ' + start.cititDin.join(', ') } : null)
     void (async () => {
       await completeazaFirma(start)
@@ -154,6 +191,7 @@ export function CesiuneCerereModal({
     let anulat = false
     const t = setTimeout(async () => {
       try {
+        if (vedere.startsWith('doc:') || vedere.startsWith('ales:')) return
         const g = await import('@/lib/cereri/genereaza')
         if (vedere === 'cc') {
           const p = await g.cesiuneParagrafe(c.tip)
@@ -182,6 +220,37 @@ export function CesiuneCerereModal({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, vedere, c, o, harta?.id])
+
+  // documentul ales: PDF → pagini (max. 6), poză → direct; se țin minte cât e fereastra deschisă
+  useEffect(() => {
+    const d = documente.find((x) => x.cheie === vedere)
+    if (!open || !d || pagini[d.cheie]) return
+    let anulat = false
+    void (async () => {
+      try {
+        const f = await d.deschide()
+        let urls: string[]
+        if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
+          if (!pdfLibDisponibil()) throw new Error('pdf.js lipsă')
+          urls = (await pdfToImageBlobs(f, 6, 1.8)).map((b) => URL.createObjectURL(b))
+        } else urls = [URL.createObjectURL(f)]
+        if (!anulat) setPagini((p) => ({ ...p, [d.cheie]: urls }))
+      } catch (e) {
+        console.warn('document', e)
+        if (!anulat) setPagini((p) => ({ ...p, [d.cheie]: 'eroare' }))
+      }
+    })()
+    return () => {
+      anulat = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, vedere, documente])
+  useEffect(() => {
+    if (open) return
+    for (const v of Object.values(pagini)) if (Array.isArray(v)) v.forEach((u) => URL.revokeObjectURL(u))
+    setPagini({})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
 
   const vCesiune = useMemo(() => valori(dosar, c, o).v, [dosar, c, o])
   const tipFormular = useMemo(() => (harta ? valori(dosar, c, o, harta).tipFormular : c.tip), [dosar, c, o, harta])
@@ -224,7 +293,7 @@ export function CesiuneCerereModal({
 
   return (
     <Dialog open={open} onOpenChange={(x) => !x && onClose()}>
-      <DialogContent faraInchidereAfara showCloseButton={false} className={cn(FEREASTRA_MARE, 'sm:max-w-[1180px]')}>
+      <DialogContent faraInchidereAfara showCloseButton={false} className={cn(FEREASTRA_MARE, 'sm:max-w-[1440px]')}>
         <FereastraAntet
           titlu="Cesiune creanță și cerere de despăgubire"
           subtitlu={[afisAuto(dosar.nrAutoPagubit), dosar.marcaModel, dosar.asigurator, afisDosar(dosar) && 'dosar ' + afisDosar(dosar)].filter(Boolean).join(' · ')}
@@ -233,7 +302,7 @@ export function CesiuneCerereModal({
             onClose()
           }}
         />
-        <div className="grid gap-5 px-5 py-4 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
+        <div className="grid gap-5 px-5 py-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
           {/* Stânga: datele */}
           <div className="grid content-start gap-4">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-surface-2 px-3 py-2 text-[12.5px]">
@@ -253,7 +322,7 @@ export function CesiuneCerereModal({
                   </button>
                 )}
                 <button type="button" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline" onClick={() => inputRef.current?.click()}>
-                  <FolderOpen className="size-3.5" aria-hidden="true" />Alege fișiere
+                  <FilePlus2 className="size-3.5" aria-hidden="true" />Adaugă document
                 </button>
               </span>
               <input
@@ -265,7 +334,10 @@ export function CesiuneCerereModal({
                 onChange={(e) => {
                   const fs = [...(e.target.files ?? [])]
                   e.target.value = ''
-                  void citeste(fs.map((f) => ({ nume: f.name, file: async () => f })))
+                  if (!fs.length) return
+                  // se arată în dreapta, lângă câmpuri (nu se mai citesc automat)
+                  setAdaugate((a) => [...a, ...fs.map((f) => ({ nume: f.name, file: f }))])
+                  setVedere('ales:' + adaugate.length)
                 }}
               />
             </div>
@@ -342,9 +414,26 @@ export function CesiuneCerereModal({
             </div>
           </div>
 
-          {/* Dreapta: documentul, cum iese */}
+          {/* Dreapta: documentele dosarului (ca să vezi proprietarul, CNP-ul, adresa fără să deschizi fișierele) și documentele care ies */}
           <div className="grid content-start gap-2 lg:sticky lg:top-[76px]">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {documente.length > 0 && (
+                <div className="inline-flex flex-wrap overflow-hidden rounded-lg border border-border-strong" role="tablist" aria-label="Documentele dosarului">
+                  {documente.map((d) => (
+                    <button
+                      key={d.cheie}
+                      type="button"
+                      role="tab"
+                      title={d.nume}
+                      aria-selected={vedere === d.cheie}
+                      onClick={() => setVedere(d.cheie)}
+                      className={cn('h-9 px-3 text-[13px] font-bold transition-colors', vedere === d.cheie ? 'bg-st-blue text-white' : 'text-foreground hover:bg-surface-hover')}
+                    >
+                      {d.eticheta}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="inline-flex overflow-hidden rounded-lg border border-border-strong" role="tablist" aria-label="Previzualizare">
                 {([['cd', 'Cerere' + (harta ? ' · ' + harta.nume : '')], ['cc', 'Cesiune']] as const).map(([k, et]) => (
                   <button
@@ -360,10 +449,34 @@ export function CesiuneCerereModal({
                 ))}
               </div>
               {seDeseneaza && <Loader2 className="size-4 animate-spin text-tx-3" aria-label="Se actualizează" />}
-              <span className="min-w-0 truncate text-[12px] text-tx-3">{nota || 'Click pe un rând din document te duce la câmpul lui.'}</span>
+              {vedere.includes(':') ? (
+                <span className="ml-auto inline-flex items-center gap-1">
+                  <button type="button" aria-label="Micșorează" className="flex size-8 items-center justify-center rounded-md border border-border-strong hover:bg-surface-hover" onClick={() => setZoom((z) => Math.max(60, z - 20))}><Minus className="size-4" /></button>
+                  <span className="w-11 text-center text-[12px] tabular-nums text-tx-2">{zoom}%</span>
+                  <button type="button" aria-label="Mărește" className="flex size-8 items-center justify-center rounded-md border border-border-strong hover:bg-surface-hover" onClick={() => setZoom((z) => Math.min(300, z + 20))}><Plus className="size-4" /></button>
+                </span>
+              ) : (
+                <span className="min-w-0 truncate text-[12px] text-tx-3">{nota || 'Click pe un rând din document te duce la câmpul lui.'}</span>
+              )}
             </div>
-            <div className="max-h-[68vh] overflow-auto rounded-lg border border-border bg-white">
-              {vedere === 'cd' ? (
+            {documente.length === 0 && (
+              <p className="text-[12px] text-tx-3">Nu văd documentele dosarului pe laptop (NC, talon, CI). Le poți adăuga cu „Adaugă document”.</p>
+            )}
+            <div className="max-h-[70vh] overflow-auto rounded-lg border border-border bg-white">
+              {vedere.includes(':') ? (
+                (() => {
+                  const d = documente.find((x) => x.cheie === vedere)
+                  const p = d ? pagini[d.cheie] : undefined
+                  if (!d) return null
+                  if (p === 'eroare') return <p className="p-6 text-[13px] text-red-700">Nu am putut deschide {d.nume}.</p>
+                  if (!p) return <p className="flex items-center gap-2 p-6 text-[13px] text-neutral-600"><Loader2 className="size-4 animate-spin" />Se deschide {d.nume}…</p>
+                  return (
+                    <div style={{ width: zoom + '%' }}>
+                      {p.map((u, i) => <img key={i} src={u} alt={d.nume + ' pagina ' + (i + 1)} className="block w-full border-b border-neutral-200" />)}
+                    </div>
+                  )
+                })()
+              ) : vedere === 'cd' ? (
                 imagine ? (
                   <div className="relative">
                     <img
