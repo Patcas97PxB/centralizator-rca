@@ -23,9 +23,9 @@ export type PasUrmator = { eticheta: string; patch: Partial<Dosar> } | { etichet
 export function pasUrmator(d: Dosar): PasUrmator {
   switch (etapaDosar(d)) {
     case 'rezervat':
-      return { eticheta: 'Marchează predat', patch: { predatBifat: true } }
+      return { eticheta: 'Marchează predat', patch: { predatBifat: true, nepredat: false } }
     case 'la_client':
-      return { eticheta: 'Marchează preluat', patch: { predatBifat: true, preluatBifat: true, preluatLa: todayStr() } }
+      return { eticheta: 'Marchează preluat', patch: { predatBifat: true, nepredat: false, preluatBifat: true, preluatLa: todayStr() } }
     case 'de_trimis':
       return { eticheta: 'Finalizează', finalizeaza: true }
     default:
@@ -37,7 +37,9 @@ export function pasUrmator(d: Dosar): PasUrmator {
 export function anulareUltimulPas(d: Dosar): { eticheta: string; patch: Partial<Dosar> } | null {
   if (d.status === 'finalizat') return { eticheta: 'Redeschide dosarul', patch: { status: 'in_asteptare' } }
   if (d.preluatBifat) return { eticheta: 'Anulează preluarea', patch: { preluatBifat: false, preluatLa: '' } }
-  if (d.predatBifat) return { eticheta: 'Anulează predarea', patch: { predatBifat: false, preluatBifat: false, preluatLa: '' } }
+  // Și la dosarele trecute singure la LA CLIENT (data predării a trecut, fără bifă): le întoarce la DE PREDAT.
+  if (etapaDosar(d) === 'la_client')
+    return { eticheta: 'Anulează predarea', patch: { predatBifat: false, nepredat: true, preluatBifat: false, preluatLa: '' } }
   return null
 }
 

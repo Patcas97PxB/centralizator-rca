@@ -62,6 +62,7 @@ export function descrieSchimbarea(vechi: Dosar | undefined, nou: Dosar): string[
   }
   if (are('preluatBifat')) out.push(n.preluatBifat ? 'a marcat preluat' : 'a anulat preluarea')
   if (are('predatBifat')) out.push(n.predatBifat ? 'a marcat predat' : 'a anulat predarea')
+  else if (are('nepredat') && n.nepredat) out.push('a anulat predarea')
 
   if (are('documente')) {
     const idVechi = new Set((vechi.documente ?? []).map((x) => x.id))
@@ -80,7 +81,7 @@ export function descrieSchimbarea(vechi: Dosar | undefined, nou: Dosar): string[
   if (are('amintesteMi') || are('amintesteLa') || are('amintesteNota')) out.push(n.amintesteMi ? 'a pus un reminder' : 'a scos reminderul')
 
   const tratate = new Set([
-    'status', 'preluatBifat', 'preluatLa', 'predatBifat', 'documente', 'contractFinalIncarcat', 'valoareContract',
+    'status', 'preluatBifat', 'preluatLa', 'predatBifat', 'nepredat', 'documente', 'contractFinalIncarcat', 'valoareContract',
     'valoareContractCuTVA', 'zileContractFinal', 'dataPlecareContract', 'dataPredareContract', 'comisionProcent',
     'zileDeviz', 'zileDevizExplicatie', 'zileDevizFormula', 'notes', 'amintesteMi', 'amintesteLa', 'amintesteNota',
   ])

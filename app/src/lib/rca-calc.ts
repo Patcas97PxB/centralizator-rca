@@ -294,7 +294,9 @@ export function urgentaDosar(d: Dosar): UrgentaDosar {
   const rca = calculRCA(d)
   const finalizat = d.status === 'finalizat'
   const ramase = zileRamase(rca.dataPreluare)
-  const panaLaPredare = zileRamase(d.start) // > 0 => predarea e in viitor
+  const panaLaPredareData = zileRamase(d.start) // > 0 => predarea e in viitor
+  // „Anulează predarea” pe o predare trecută → tratată ca „predare AZI” până la bifa Predat.
+  const panaLaPredare = d.nepredat && !d.predatBifat && panaLaPredareData !== null && panaLaPredareData < 0 ? 0 : panaLaPredareData
   // Pana nu se bifeaza „Predat": „X zile pana la predare" sau „predare AZI"; zilele de termen apar
   // abia dupa bifa. Dosarele cu data predarii trecuta (inclusiv cele vechi, dinainte de bifa) arata
   // zilele normal.
@@ -363,7 +365,7 @@ export function urgentaDosar(d: Dosar): UrgentaDosar {
 export function etapaDosar(d: Dosar): Etapa {
   if (d.status === 'finalizat') return 'finalizat'
   if (d.preluatBifat) return 'de_trimis'
-  if (d.predatBifat || (d.start && d.start < todayStr())) return 'la_client'
+  if (d.predatBifat || (d.start && d.start < todayStr() && !d.nepredat)) return 'la_client'
   return 'rezervat'
 }
 
@@ -385,6 +387,7 @@ export function zileLaTermen(d: Dosar): number | null {
   if (d.status === 'finalizat') return null
   const panaLaPredare = zileRamase(d.start)
   if (panaLaPredare !== null && panaLaPredare > 0) return null
+  if (d.nepredat && !d.predatBifat) return null
   const rca = calculRCA(d)
   if (rca.zile === null) return null
   return zileRamase(rca.dataPreluare)
@@ -430,6 +433,7 @@ export function dosareDeSunat(dosare: Dosar[]): DeSunat[] {
 export function predareCurand(d: Dosar): boolean {
   if (etapaDosar(d) !== 'rezervat' || !d.start) return false
   const z = zileRamase(d.start)
+  if (d.nepredat && z !== null && z < 0) return true
   return z !== null && z >= 0 && z <= 1
 }
 

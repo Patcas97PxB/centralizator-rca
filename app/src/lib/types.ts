@@ -42,6 +42,8 @@ export interface Dosar {
   marcaModelInlocuire?: string
   /** Masina predata clientului → etapa „La client". */
   predatBifat?: boolean
+  /** „Anulează predarea” pe un dosar cu data predării trecută: rămâne DE PREDAT până la „Marchează predat”. */
+  nepredat?: boolean
   /** Masina s-a intors → etapa „De trimis" (documentele, drive-ul si mailul inca nu sunt gata). */
   preluatBifat?: boolean
   /** Ziua bifei Preluat (YYYY-MM-DD) — de aici se numara avizul „netrimis". */
